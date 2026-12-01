@@ -94,6 +94,24 @@
     };
   }
 
+  // ── Coba ulang otomatis kalau request gagal di level jaringan ──
+  function fetchRetry(url, opts, left) {
+    if (left === undefined) left = 2;
+    return fetch(url, opts).catch(function (err) {
+      if (left <= 0 || (err && err.name === 'AbortError')) throw err;
+      return new Promise(function (resolve) { setTimeout(resolve, (3 - left) * 1500); })
+        .then(function () { return fetchRetry(url, opts, left - 1); });
+    });
+  }
+
+  // fetch() melempar TypeError kalau server tidak bisa dihubungi
+  function netMsg(err) {
+    if (err && err.name === 'TypeError') {
+      return 'Tidak bisa terhubung ke server konten.<br><small style="color:#9ca3af">Coba ganti jaringan (Wi-Fi/data seluler), matikan AdBlock/VPN/DNS pribadi, atau pakai Chrome.</small>';
+    }
+    return (err && err.message) ? err.message : 'unknown';
+  }
+
   function initLockedReader(el, r2keys, isNovel) {
     var _st = el.getAttribute('data-lo-state');
     if (_renderedOnce || _st === 'loading' || _st === 'loaded') return;
@@ -211,7 +229,7 @@
   }
 
   function fetchMangaFree(el, r2key, idToken, onNotFound) {
-    fetch(WORKER_URL + '/content/free/list?folder=' + encodeURIComponent(r2key) + '&token=' + encodeURIComponent(idToken))
+    fetchRetry(WORKER_URL + '/content/free/list?folder=' + encodeURIComponent(r2key) + '&token=' + encodeURIComponent(idToken))
       .then(function (res) {
         if (!res.ok) {
           if (res.status === 401) { showGate(el); return null; }
@@ -292,12 +310,12 @@
           wrapper.appendChild(wrap);
         });
       })
-      .catch(function (err) { showError(el, 'Error memuat daftar halaman: ' + err.message); });
+      .catch(function (err) { showError(el, 'Error memuat daftar halaman: ' + netMsg(err)); });
   }
 
   function fetchNovelFree(el, r2key, idToken, onNotFound) {
     var key = r2key.endsWith('text.json') ? r2key : r2key + '/text.json';
-    fetch(WORKER_URL + '/content/free?key=' + encodeURIComponent(key) + '&token=' + encodeURIComponent(idToken))
+    fetchRetry(WORKER_URL + '/content/free?key=' + encodeURIComponent(key) + '&token=' + encodeURIComponent(idToken))
       .then(function (res) {
         if (!res.ok) {
           if (res.status === 401) { showGate(el); return null; }
@@ -311,7 +329,7 @@
         if (data.reason === 'missing_token' || data.reason === 'invalid_token') { showGate(el); return; }
         renderNovel(el, data);
       })
-      .catch(function (err) { showError(el, 'Gagal memuat teks: ' + err.message); });
+      .catch(function (err) { showError(el, 'Gagal memuat teks: ' + netMsg(err)); });
   }
 
   // ── PASSWORD TELEGRAM EVENT ───────────────────────────────
@@ -468,7 +486,7 @@
   }
 
   function fetchMangaPw(el, folder, token) {
-    fetch(WORKER_URL + '/content/pw/list?folder=' + encodeURIComponent(folder) + '&token=' + encodeURIComponent(token))
+    fetchRetry(WORKER_URL + '/content/pw/list?folder=' + encodeURIComponent(folder) + '&token=' + encodeURIComponent(token))
       .then(function (res) {
         if (res.status === 401) {
           clearPwToken();
@@ -546,12 +564,12 @@
           wrapper.appendChild(wrap);
         });
       })
-      .catch(function (err) { showError(el, 'Error memuat daftar halaman: ' + err.message); });
+      .catch(function (err) { showError(el, 'Error memuat daftar halaman: ' + netMsg(err)); });
   }
 
   function fetchNovelPw(el, folder, token) {
     var key = folder.endsWith('text.json') ? folder : folder + '/text.json';
-    fetch(WORKER_URL + '/content/pw?key=' + encodeURIComponent(key) + '&token=' + encodeURIComponent(token))
+    fetchRetry(WORKER_URL + '/content/pw?key=' + encodeURIComponent(key) + '&token=' + encodeURIComponent(token))
       .then(function (res) {
         if (res.status === 401) {
           clearPwToken();
@@ -566,7 +584,7 @@
         if (!data.ok) { showError(el, 'Gagal memuat teks: ' + (data.reason || 'unknown')); return; }
         renderNovel(el, data);
       })
-      .catch(function (err) { showError(el, 'Gagal memuat teks: ' + err.message); });
+      .catch(function (err) { showError(el, 'Gagal memuat teks: ' + netMsg(err)); });
   }
 
   var _pwCountdownTimer = null;
@@ -931,7 +949,7 @@
     var _listAbort = new AbortController();
     var _listTimeoutId = setTimeout(function () { _listAbort.abort(); }, 20000);
 
-    fetch(WORKER_URL + '/content/list?folder=' + encodeURIComponent(r2keyFolder) + '&token=' + encodeURIComponent(idToken), { signal: _listAbort.signal })
+    fetchRetry(WORKER_URL + '/content/list?folder=' + encodeURIComponent(r2keyFolder) + '&token=' + encodeURIComponent(idToken), { signal: _listAbort.signal })
       .then(function (res) {
         clearTimeout(_listTimeoutId);
         if (!res.ok) {
@@ -1044,7 +1062,7 @@
         clearTimeout(_listTimeoutId);
         var msg = (err && err.name === 'AbortError')
           ? 'Koneksi terlalu lambat memuat daftar halaman.'
-          : 'Error memuat daftar halaman: ' + (err && err.message ? err.message : 'unknown');
+          : 'Error memuat daftar halaman: ' + netMsg(err);
         showError(el,
           msg + '<br><button onclick="location.reload()" style="margin-top:8px;background:#374151;color:#e5e7eb;border:none;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;">↺ Coba Lagi</button>'
         );
@@ -1197,7 +1215,7 @@
 
   function fetchNovel(el, r2key, idToken, onNotFound) {
     var key = r2key.endsWith('text.json') ? r2key : r2key + '/text.json';
-    fetch(WORKER_URL + '/content?key=' + encodeURIComponent(key) + '&token=' + encodeURIComponent(idToken))
+    fetchRetry(WORKER_URL + '/content?key=' + encodeURIComponent(key) + '&token=' + encodeURIComponent(idToken))
       .then(function (res) {
         if (!res.ok) {
           if (res.status === 404) {
@@ -1216,7 +1234,7 @@
         renderNovel(el, data);
       })
       .catch(function (err) {
-        showError(el, 'Gagal memuat teks: ' + err.message);
+        showError(el, 'Gagal memuat teks: ' + netMsg(err));
       });
   }
 
