@@ -1,7 +1,7 @@
 /* langitoren: vdm-modal.js (diekstrak dari tema, baris 13508) */
 /**/
   (function(){
-    var WORKER_URL = 'https://oyenwibhuk.langitoren00.workers.dev';
+    var WORKER_URL = 'https://api.langitoren.my.id';
 
     // ── Tunggu Firebase auth siap (pakai fungsi waitForAuth yang sudah ada) ──
     function waitForAuth(cb) {
