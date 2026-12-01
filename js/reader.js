@@ -3,7 +3,7 @@
   if (window.__LO_READER_INITIALIZED__) return;
   window.__LO_READER_INITIALIZED__ = true;
 
-  var WORKER_URL = 'https://oyenwibhuk.langitoren00.workers.dev';
+  var WORKER_URL = 'https://api.langitoren.my.id';
 
   var readerEl = document.getElementById('reader');
   var _lockedAttr = readerEl ? readerEl.getAttribute('data-locked') : null;
