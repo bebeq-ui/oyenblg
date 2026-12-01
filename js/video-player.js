@@ -53,7 +53,7 @@
 .vp-2x{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);padding:4px 12px;border-radius:99px;font-size:12px;z-index:6;display:none;pointer-events:none}
 .vp.hold2x .vp-2x{display:block}
 `;document.head.appendChild(st);}
-  var API='https://oyenwibhuk.langitoren00.workers.dev';
+  var API='https://api.langitoren.my.id';
   var KEY_RE=/anime\/[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9._-]*\.mp4/i;
   function findKey(){
     var srcs=[];
