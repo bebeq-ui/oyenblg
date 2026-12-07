@@ -29,11 +29,11 @@
       + '</div>';
   }
 
-  function fetchContribByLabel(label, pageToken, seen, box) {
+    function fetchContribByLabel(label, pageToken, seen, box) {
     var url = 'https://www.googleapis.com/blogger/v3/blogs/' + BLOG_ID_CONTRIB
       + '/posts?labels=' + encodeURIComponent(label)
       + '&maxResults=50'
-      + '&fields=items(author/displayName,author/url,author/image/url),nextPageToken'
+      + '&fields=items(labels,author/displayName,author/url,author/image/url),nextPageToken'
       + '&key=' + API_KEY_CONTRIB;
     if (pageToken) url += '&pageToken=' + encodeURIComponent(pageToken);
 
@@ -42,18 +42,19 @@
       .then(function(data){
         var items = data.items || [];
         items.forEach(function(p){
-          var a = p.author || {};
+          var labels = p.labels || [];
+          var upTag = labels.find(function(l){ return l.indexOf('~up:') === 0; });
+          var a = upTag
+            ? { displayName: upTag.slice(4).trim(), image: { url: '' } }
+            : (p.author || {});
           var name = (a.displayName || '').trim();
           if (!name || seen[name]) return;
           seen[name] = a;
           box.insertAdjacentHTML('beforeend', renderContrib(a));
         });
-        // Hapus placeholder loading jika sudah ada isi
         var placeholder = box.querySelector('.contrib-placeholder');
         if (placeholder && Object.keys(seen).length > 0) placeholder.remove();
-        // Ganti nama Blogger -> username Firebase (+ badge role) kalau ada mapping-nya
         if (typeof window.LO_scanUploaderSpans === 'function') window.LO_scanUploaderSpans(box);
-        // Ganti avatar Blogger -> foto profil akun Firebase kalau ada & tersedia
         if (typeof window.LO_scanUploaderAvatars === 'function') window.LO_scanUploaderAvatars(box);
 
         if (data.nextPageToken) {
