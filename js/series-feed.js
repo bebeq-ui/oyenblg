@@ -87,30 +87,33 @@ const clwd={
             type:"get",
             dataType:"jsonp",
             success:function(n){
-                "entry"in n.feed?(n.feed.entry.forEach(n=>{
+                                "entry"in n.feed?(n.feed.entry.forEach(n=>{
+                    var postLabels = n.category ? n.category.map(cat=>cat.term) : [];
+                    var upTag = postLabels.find(l => l.indexOf("~up:") === 0);
+                    var resolvedAuthor = upTag
+                      ? upTag.slice(4).trim()
+                      : ((n.author&&n.author[0]&&n.author[0].name&&n.author[0].name.$t)||"");
                     e.arr.push({
                         title:n.title.$t,
                         link:n.link.find(t=>"alternate"==t.rel).href,
                         updated:n.updated.$t,
                         published:"function"==typeof timeAgo?timeAgo(new Date(n.updated.$t)):e.timeStirng(n.updated.$t),
-                        labels:n.category?n.category.map(cat=>cat.term):[],
-                        authorName:(n.author&&n.author[0]&&n.author[0].name&&n.author[0].name.$t)||"",
-                        authorAvatar:(function(){
+                        labels:postLabels,
+                        authorName:resolvedAuthor,
+                        authorAvatar:upTag ? "" : (function(){
                           if(!n.author||!n.author[0])return"";
                           var img=n.author[0]["gd$image"];
                           if(img&&img.src&&img.src.indexOf("http")===0)return img.src.replace(/\/s\d+-c\//, "/s40-c/");
                           return"";
                         })(),
                         thumbnail:(function(){
-                          // Priority 1: media$thumbnail (Blogger's built-in featured image)
                           if(n["media$thumbnail"]&&n["media$thumbnail"].url){
                             return n["media$thumbnail"].url.replace(/\/s\d+(-c)?\//, "/s400/").replace(/=s\d+(-c)?$/, "=s400");
                           }
-                          // Priority 2: parse first img src from content/summary
                           var c=(n.content&&n.content.$t)||(n.summary&&n.summary.$t)||"";
                           var p=c.split('src="');if(p.length<2)return"";var u=p[1].split('"')[0];return u.indexOf("http")===0?u:"";
                         })()
-                    })
+                    });
                 }),
                 n.feed.entry.length>=e.settings.max?(e.settings.start+=e.settings.max,e.run(e.settings.cat)):e.compile()):(0!=e.arr.length||e.d1p)&&e.compile()
             },
