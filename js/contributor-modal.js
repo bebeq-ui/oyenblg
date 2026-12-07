@@ -138,6 +138,7 @@ function LO_cmExtractSeriesLabel(labels) {
   var candidates = (labels || []).filter(function(name) {
     if (LO_CM_SERIES_EXCLUDE.indexOf(name) !== -1) return false;
     if (LO_CM_CHAPTER_REGEX.test(name)) return false;
+    if (String(name).indexOf('~up:') === 0) return false;
     return true;
   });
   return candidates.length ? candidates[0] : null;
@@ -246,7 +247,7 @@ function LO_cmSeriesImage(p) {
    dipakai bersama oleh halaman profil publik (key beda, tapi TTL
    sama) supaya makin jarang crawl ulang.
    ==================================================================== */
-var LO_CM_SERIES_CACHE_KEY = 'lo_cm_series_cache_v1';
+var LO_CM_SERIES_CACHE_KEY = 'lo_cm_series_cache_v2';
 var LO_CM_SERIES_CACHE_TTL = 10 * 60 * 1000; // 10 menit
 
 function LO_cmLoadSeriesCache() {
@@ -275,7 +276,7 @@ function LO_cmGetSeriesData() {
 
   var API_KEY = 'AIzaSyC7KzzyDxOWAgulH1nSB5jbeukfPsP4Exk';
   var BLOG_ID = '7136353989302788145';
-  var mainTypeLabels = ['Manga','Manhwa','Manhua','Novel','LN','WN','Doujin'];
+  var mainTypeLabels = ['Manga','Manhwa','Manhua','Novel','LN','WN','Doujin','Anime'];
   var seriesMasters = [];
   var seenMasterUrl = {};
 
@@ -315,11 +316,11 @@ function LO_cmGetSeriesData() {
       .catch(function(){ onDone(); });
   }
 
-  function fetchAuthorsForSeries(seriesKey, pageToken, authorsSet, updatedRef, onDone) {
+    function fetchAuthorsForSeries(seriesKey, pageToken, authorsSet, updatedRef, onDone) {
     var url = 'https://www.googleapis.com/blogger/v3/blogs/' + BLOG_ID
       + '/posts?labels=' + encodeURIComponent(seriesKey)
       + '&maxResults=50'
-      + '&fields=' + encodeURIComponent('items(author/displayName,updated),nextPageToken')
+      + '&fields=' + encodeURIComponent('items(labels,author/displayName,updated),nextPageToken')
       + '&key=' + API_KEY;
     if (pageToken) url += '&pageToken=' + encodeURIComponent(pageToken);
 
@@ -328,19 +329,15 @@ function LO_cmGetSeriesData() {
       .then(function(data){
         var items = data.items || [];
         items.forEach(function(p){
-          var n = ((p.author && p.author.displayName) || '').trim();
+          var labels = p.labels || [];
+          var upTag = labels.find(function(l){ return l.indexOf('~up:') === 0; });
+          var n = upTag ? upTag.slice(4).trim() : (((p.author && p.author.displayName) || '').trim());
           if (n) authorsSet[n] = true;
-          // Catat waktu update TERBARU di antara semua post (series + tiap
-          // chapter) yang berlabel series ini — dipakai buat urutan "terakhir
-          // diupdate" di grid Series Upload (bukan cuma tanggal post series-nya).
           var t = p.updated ? Date.parse(p.updated) : 0;
           if (t && t > updatedRef.value) updatedRef.value = t;
         });
-        if (data.nextPageToken) {
-          fetchAuthorsForSeries(seriesKey, data.nextPageToken, authorsSet, updatedRef, onDone);
-        } else {
-          onDone(authorsSet, updatedRef.value);
-        }
+        if (data.nextPageToken) fetchAuthorsForSeries(seriesKey, data.nextPageToken, authorsSet, updatedRef, onDone);
+        else onDone(authorsSet, updatedRef.value);
       })
       .catch(function(){ onDone(authorsSet, updatedRef.value); });
   }
