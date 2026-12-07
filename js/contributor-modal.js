@@ -1,5 +1,4 @@
-/* langitoren: contributor-modal.js (diekstrak dari tema, baris 6979) */
-/* Contributor Modal Logic */
+/* langitoren: contributor-modal.js */
 function _cmHexToRgb(hex) {
   hex = (hex || '').replace('#', '');
   if (hex.length === 3) hex = hex.split('').map(function(c){ return c + c; }).join('');
@@ -29,15 +28,10 @@ function openContribModal(encodedName, encodedAvatar) {
   var seriesEl = document.getElementById('contrib-modal-series');
   var bannerWrap = document.getElementById('contrib-modal-banner');
   var bannerImg = document.getElementById('contrib-modal-banner-img');
-  var header = document.getElementById('contrib-modal-header');
   var avatarWrap = document.getElementById('contrib-modal-avatar-wrap');
   var publicLink = document.getElementById('contrib-modal-public-link');
   var isDark = _cmIsDark();
 
-  // Reset ke kondisi default tiap kali modal dibuka, supaya tidak "kebawa"
-  // banner/warna/link dari kontributor sebelumnya sebelum data baru siap.
-  // Default netral (belum tentu kontributor sudah simpan warna sendiri) tetap
-  // mengikuti mode terang/gelap SITUS, bukan lagi selalu abu-abu gelap.
   bannerWrap.style.display = 'none';
   bannerImg.src = '';
   avatarWrap.style.transform = '';
@@ -47,7 +41,7 @@ function openContribModal(encodedName, encodedAvatar) {
   box.style.setProperty('--cm-accent', '#58a1c8');
   box.style.setProperty('--cm-accent-dark', '#2d7aaa');
 
-  nameEl.textContent = name; // fallback: nama akun Blogger
+  nameEl.textContent = name;
   if (avatar) {
     avatarImg.src = avatar;
     avatarImg.alt = name;
@@ -56,61 +50,47 @@ function openContribModal(encodedName, encodedAvatar) {
     avatarImg.style.display = 'none';
   }
 
-  // Kalau uploader ini sudah dipetakan admin ke akun Firebase (koleksi
-  // 'uploader_map'), tampilkan username + badge role, avatar & banner akun
-  // itu, warna aksen yang DIA SENDIRI simpan di profilnya (bukan aksen situs
-  // milik pengunjung), dan link ke halaman profil publiknya -- persis seperti
-  // tampilan halaman profil.
-  if (typeof window.LO_resolveUploaderDisplay === 'function') {
-    window.LO_resolveUploaderDisplay(name, function(res) {
-      if (!res) return; // tidak ada mapping -> tetap pakai fallback Blogger di atas
-
-      if (res.html) nameEl.innerHTML = res.html;
-      if (res.avatar) { avatarImg.src = res.avatar; avatarImg.style.display = 'block'; }
-
-      if (res.uid) {
-        publicLink.href = '/u?uid=' + encodeURIComponent(res.uid);
-        publicLink.style.display = 'inline-block';
-      }
-
-      var rgb = res.themeColor ? _cmHexToRgb(res.themeColor) : null;
-      if (rgb) {
-        box.style.setProperty('--cm-accent', res.themeColor);
-        box.style.setProperty('--cm-accent-dark', _cmDarken(rgb, .3));
-        // Warna solid (bukan gradasi, bukan transparan) yang ikut aksen kontributor --
-        // dicampur (bukan alpha) supaya tetap opaque, tidak tembus ke backdrop gelap
-        // di belakang modal.
-        var mix = isDark
-          ? { base: { r: 31, g: 41, b: 55 }, amt: .28 }   // #1f2937
-          : { base: { r: 255, g: 253, b: 250 }, amt: .14 }; // #fffdfa
-        var blended = _cmRgbToHex(
-          rgb.r * mix.amt + mix.base.r * (1 - mix.amt),
-          rgb.g * mix.amt + mix.base.g * (1 - mix.amt),
-          rgb.b * mix.amt + mix.base.b * (1 - mix.amt)
-        );
-        box.style.background = blended;
-      }
-
-      if (res.banner) {
-        bannerImg.src = res.banner;
-        bannerWrap.style.display = 'block';
-        // Ada banner: avatar digeser naik pakai transform (translateY) supaya numpuk
-        // di tepi bawah banner. marginBottom negatif dipakai bareng supaya elemen
-        // sesudahnya (nama, link) ikut naik mengisi jarak, tanpa avatar-nya sendiri
-        // pernah "keluar" dari box layout normal (yang bisa kepotong scroll area
-        // kalau dulu dipakai margin-top negatif di header).
-        avatarWrap.style.transform = 'translateY(-44px)';
-        avatarWrap.style.marginBottom = '-44px';
-      }
-    });
-  }
-
   seriesEl.innerHTML = '<div style="text-align:center;padding:1.5rem 0;"><div style="width:24px;height:24px;border:2px solid #4b5563;border-top-color:#58a1c8;border-radius:50%;animation:cmspin .6s linear infinite;margin:0 auto;"></div></div>';
   overlay.style.display = 'flex';
   document.body.style.overflow = 'hidden';
 
-  // Fetch series by this contributor
-  fetchContribSeries(name, seriesEl);
+  if (typeof window.LO_resolveUploaderDisplay === 'function') {
+    window.LO_resolveUploaderDisplay(name, function(res) {
+      var aliases = [name];
+      if (res) {
+        if (res.name) aliases.push(res.name);
+        if (res.html) nameEl.innerHTML = res.html;
+        if (res.avatar) { avatarImg.src = res.avatar; avatarImg.style.display = 'block'; }
+        if (res.uid) {
+          publicLink.href = '/u?uid=' + encodeURIComponent(res.uid);
+          publicLink.style.display = 'inline-block';
+        }
+        var rgb = res.themeColor ? _cmHexToRgb(res.themeColor) : null;
+        if (rgb) {
+          box.style.setProperty('--cm-accent', res.themeColor);
+          box.style.setProperty('--cm-accent-dark', _cmDarken(rgb, .3));
+          var mix = isDark
+            ? { base: { r: 31, g: 41, b: 55 }, amt: .28 }
+            : { base: { r: 255, g: 253, b: 250 }, amt: .14 };
+          var blended = _cmRgbToHex(
+            rgb.r * mix.amt + mix.base.r * (1 - mix.amt),
+            rgb.g * mix.amt + mix.base.g * (1 - mix.amt),
+            rgb.b * mix.amt + mix.base.b * (1 - mix.amt)
+          );
+          box.style.background = blended;
+        }
+        if (res.banner) {
+          bannerImg.src = res.banner;
+          bannerWrap.style.display = 'block';
+          avatarWrap.style.transform = 'translateY(-44px)';
+          avatarWrap.style.marginBottom = '-44px';
+        }
+      }
+      fetchContribSeries(aliases, seriesEl);
+    });
+  } else {
+    fetchContribSeries([name], seriesEl);
+  }
 }
 
 function closeContribModal(e) {
@@ -120,25 +100,20 @@ function closeContribModal(e) {
   document.body.style.overflow = '';
 }
 
-/* ====================================================================
-   FIX CLEAN URL: modal "Series Upload" sebelumnya memakai p.url MENTAH
-   langsung dari Blogger API (host origin, path /YYYY/MM/slug.html),
-   sehingga klik dari modal ini melewati Cloudflare Worker dan mendarat
-   di URL asli, bukan clean-url. Helper di bawah membangun ulang slug
-   dengan algoritma YANG SAMA PERSIS dengan worker-auto.js
-   (extractSeriesLabel + buildSlugWithSeries), lalu dicocokkan (kalau
-   bisa) ke endpoint /__popular-candidates milik Worker supaya hasilnya
-   identik dengan mapping asli (termasuk kasus slug bentrok/-2, -3, dst).
-   ==================================================================== */
-var LO_CM_SERIES_EXCLUDE = ['Chapter','Comic','Project','Lock','Free','New','NSFW','End','Fix','novelread',
-  'Series','Manga','Manhwa','Manhua','Ongoing','Completed','Dropped','Cooming Soon','Ecchi','Hentai','18+','pinned'];
+var LO_CM_SERIES_EXCLUDE = [
+  'Chapter','Comic','Project','Lock','Free','pw','New','NSFW','End','Fix','novelread',
+  'Series','Manga','Manhwa','Manhua','Novel','LN','WN','Doujin','Anime','video',
+  'Ongoing','Completed','Dropped','Hiatus','Cancelled','Coming Soon','Cooming Soon',
+  'Ecchi','Hentai','18+','pinned','new project','new anime'
+];
+var LO_CM_MAIN_TYPES = ['Manga','Manhwa','Manhua','Novel','LN','WN','Doujin','Anime'];
 var LO_CM_CHAPTER_REGEX = /^ch\.?\s*\d+/i;
 
 function LO_cmExtractSeriesLabel(labels) {
   var candidates = (labels || []).filter(function(name) {
+    if (!name || String(name).indexOf('~up:') === 0) return false;
     if (LO_CM_SERIES_EXCLUDE.indexOf(name) !== -1) return false;
     if (LO_CM_CHAPTER_REGEX.test(name)) return false;
-    if (String(name).indexOf('~up:') === 0) return false;
     return true;
   });
   return candidates.length ? candidates[0] : null;
@@ -153,7 +128,6 @@ function LO_cmBuildSlugWithSeries(rawSlug, seriesLabel) {
   if (rawSlug.indexOf(seriesSlug) === 0) return rawSlug;
   return seriesSlug + '-' + rawSlug;
 }
-// Fallback: hitung sendiri clean-url-nya (dipakai kalau belum ketemu di /__popular-candidates)
 function LO_cmBuildCleanLink(rawUrl, labels) {
   try {
     var u = new URL(rawUrl);
@@ -170,7 +144,7 @@ function LO_cmBuildCleanLink(rawUrl, labels) {
     return location.origin + '/' + slug;
   } catch (e) { return rawUrl; }
 }
-// Ambil mapping resmi dari Worker (sekali per page-load, di-cache).
+
 var LO_cmPopularCandidatesPromise = null;
 function LO_cmGetPopularCandidatesMap() {
   if (!LO_cmPopularCandidatesPromise) {
@@ -188,39 +162,30 @@ function LO_cmGetPopularCandidatesMap() {
   return LO_cmPopularCandidatesPromise;
 }
 
-/* ====================================================================
-   FIX "Series Upload" pada modal kontributor: sebelumnya fungsi ini
-   cuma mencari post berlabel tipe utama (Manga/Manhwa/Manhua) yang
-   DIUPLOAD LANGSUNG oleh kontributor tsb. Akibatnya kontributor yang
-   cuma upload chapter (bukan post info series-nya sendiri) tidak
-   pernah muncul di "Series Upload"-nya, walau dia tetap muncul di
-   kotak "Anggota yang berkontribusi" pada post series (karena kotak
-   itu memang query per-label, bukan per-author).
-
-   Fix: series & semua chapternya dihubungkan lewat SATU label yang
-   sama persis dengan nama series yang dipasang di
-     tag script clwd.run('nama series') di HTML post series
-   pada HTML post info series-nya (lihat instruksi user). Jadi:
-   1) Cari semua post "master" (berlabel salah satu mainTypeLabels)
-      lalu ambil nama series-nya langsung dari clwd.run(...) di
-      content post itu (fallback: tebak dari label kalau clwd.run
-      tidak ketemu di content yang diambil API).
-   2) Untuk tiap series, cek SEMUA post (post info + seluruh chapter)
-      yang berlabel nama series itu, kumpulkan semua author-nya.
-   3) Kontributor ini dianggap "upload" series tsb kalau namanya ada
-      di kumpulan author itu -- tidak peduli dia upload post info-nya
-      atau cuma satu chapter saja.
-
-   Hasil crawl di-cache per page-load (LO_cmGetSeriesData) supaya buka
-   modal kontributor lain di halaman yang sama tidak query ulang dari
-   nol -- cukup difilter ulang di sisi client.
-   ==================================================================== */
 var LO_cmSeriesDataPromise = null;
 
 function LO_cmExtractClwdLabel(content) {
   if (!content) return null;
   var m = content.match(/clwd\.run\(\s*['"]([^'"]+)['"]\s*\)/);
   return m ? m[1].trim() : null;
+}
+
+function LO_cmIsSeriesInfoPost(labels) {
+  if (!Array.isArray(labels) || !labels.length) return false;
+  if (labels.indexOf('Chapter') !== -1) return false;
+  if (labels.indexOf('Series') !== -1) return true;
+  return labels.some(function(l){ return LO_CM_MAIN_TYPES.indexOf(l) !== -1; });
+}
+
+function LO_cmPostUploader(p) {
+  var labels = p.labels || [];
+  for (var i = 0; i < labels.length; i++) {
+    if (labels[i] && labels[i].indexOf('~up:') === 0) {
+      var up = labels[i].slice(4).trim();
+      if (up) return up;
+    }
+  }
+  return ((p.author && p.author.displayName) || '').trim();
 }
 
 function LO_cmSeriesImage(p) {
@@ -235,20 +200,8 @@ function LO_cmSeriesImage(p) {
   return img;
 }
 
-/* ── Cache hasil crawl series di localStorage (10 menit) ──
-   Fungsi ini crawl SELURUH series & chapter di blog (bukan cuma yang
-   berhubungan dengan kontributor yang sedang dibuka modalnya) lewat
-   Blogger API. Tanpa cache, tiap kali ada pengunjung buka modal
-   kontributor di post manapun akan memicu crawl ulang dari nol --
-   kalau pengunjungnya banyak & series/chapternya sudah banyak, ini
-   bisa cepat menghabiskan kuota harian Blogger API. Dengan cache ini,
-   pengunjung yang sama (browser yang sama) buka beberapa modal
-   kontributor dalam 10 menit cukup crawl sekali. Cache ini juga
-   dipakai bersama oleh halaman profil publik (key beda, tapi TTL
-   sama) supaya makin jarang crawl ulang.
-   ==================================================================== */
 var LO_CM_SERIES_CACHE_KEY = 'lo_cm_series_cache_v2';
-var LO_CM_SERIES_CACHE_TTL = 10 * 60 * 1000; // 10 menit
+var LO_CM_SERIES_CACHE_TTL = 10 * 60 * 1000;
 
 function LO_cmLoadSeriesCache() {
   try {
@@ -262,7 +215,7 @@ function LO_cmLoadSeriesCache() {
 function LO_cmSaveSeriesCache(data) {
   try {
     localStorage.setItem(LO_CM_SERIES_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: data }));
-  } catch (e) { /* storage penuh/nonaktif -- abaikan, tetap jalan tanpa cache */ }
+  } catch (e) {}
 }
 
 function LO_cmGetSeriesData() {
@@ -276,7 +229,6 @@ function LO_cmGetSeriesData() {
 
   var API_KEY = 'AIzaSyC7KzzyDxOWAgulH1nSB5jbeukfPsP4Exk';
   var BLOG_ID = '7136353989302788145';
-  var mainTypeLabels = ['Manga','Manhwa','Manhua','Novel','LN','WN','Doujin','Anime'];
   var seriesMasters = [];
   var seenMasterUrl = {};
 
@@ -296,8 +248,7 @@ function LO_cmGetSeriesData() {
           if (!p.url || seenMasterUrl[p.url]) return;
           seenMasterUrl[p.url] = true;
           var labels = p.labels || [];
-          // Nama series persis dari clwd.run(...) di content post ini.
-          // Fallback: tebak dari label kalau clwd.run tidak ketemu.
+          if (labels.indexOf('Chapter') !== -1) return;
           var seriesKey = LO_cmExtractClwdLabel(p.content) || LO_cmExtractSeriesLabel(labels);
           if (!seriesKey) return;
           seriesMasters.push({
@@ -316,7 +267,7 @@ function LO_cmGetSeriesData() {
       .catch(function(){ onDone(); });
   }
 
-    function fetchAuthorsForSeries(seriesKey, pageToken, authorsSet, updatedRef, onDone) {
+  function fetchAuthorsForSeries(seriesKey, pageToken, authorsSet, updatedRef, onDone) {
     var url = 'https://www.googleapis.com/blogger/v3/blogs/' + BLOG_ID
       + '/posts?labels=' + encodeURIComponent(seriesKey)
       + '&maxResults=50'
@@ -329,22 +280,25 @@ function LO_cmGetSeriesData() {
       .then(function(data){
         var items = data.items || [];
         items.forEach(function(p){
-          var labels = p.labels || [];
-          var upTag = labels.find(function(l){ return l.indexOf('~up:') === 0; });
-          var n = upTag ? upTag.slice(4).trim() : (((p.author && p.author.displayName) || '').trim());
-          if (n) authorsSet[n] = true;
           var t = p.updated ? Date.parse(p.updated) : 0;
           if (t && t > updatedRef.value) updatedRef.value = t;
+          // Hanya catat pengunggah Chapter/Episode (abaikan post info Series)
+          if (LO_cmIsSeriesInfoPost(p.labels || [])) return;
+          var n = LO_cmPostUploader(p);
+          if (n) authorsSet[n.toLowerCase()] = true;
         });
-        if (data.nextPageToken) fetchAuthorsForSeries(seriesKey, data.nextPageToken, authorsSet, updatedRef, onDone);
-        else onDone(authorsSet, updatedRef.value);
+        if (data.nextPageToken) {
+          fetchAuthorsForSeries(seriesKey, data.nextPageToken, authorsSet, updatedRef, onDone);
+        } else {
+          onDone(authorsSet, updatedRef.value);
+        }
       })
       .catch(function(){ onDone(authorsSet, updatedRef.value); });
   }
 
   LO_cmSeriesDataPromise = new Promise(function(resolveAll){
-    var pendingMain = mainTypeLabels.length;
-    mainTypeLabels.forEach(function(lbl){
+    var pendingMain = LO_CM_MAIN_TYPES.length;
+    LO_CM_MAIN_TYPES.forEach(function(lbl){
       fetchMasterPosts(lbl, null, function(){
         pendingMain--;
         if (pendingMain <= 0) afterMasters();
@@ -352,7 +306,6 @@ function LO_cmGetSeriesData() {
     });
 
     function afterMasters() {
-      // Satu series = satu seriesKey unik (post pertama yang ketemu jadi "master").
       var uniqueMasters = {};
       seriesMasters.forEach(function(sm){
         if (!uniqueMasters[sm.seriesKey]) uniqueMasters[sm.seriesKey] = sm;
@@ -393,10 +346,6 @@ function LO_cmRenderContribSeriesGrid(container, foundSeries) {
     container.innerHTML = '<div style="text-align:center;padding:1rem 0;color:#6b7280;font-size:0.8rem;">Belum ada series.</div>';
     return;
   }
-  // Cocokkan tiap item ke mapping resmi Worker dulu (lebih akurat,
-  // termasuk kasus slug bentrok yang dapat suffix -2/-3). Kalau
-  // gagal/tidak ketemu, tetap pakai hasil hitungan lokal (fallback)
-  // yang sudah dipasang sebagai s.link sejak awal.
   LO_cmGetPopularCandidatesMap().then(function(map){
     foundSeries.forEach(function(s){
       if (map[s.title]) s.link = map[s.title];
@@ -416,15 +365,16 @@ function LO_cmRenderContribSeriesGrid(container, foundSeries) {
   });
 }
 
-function fetchContribSeries(authorName, container) {
+function fetchContribSeries(authorNames, container) {
+  var nameList = (Array.isArray(authorNames) ? authorNames : [authorNames])
+    .map(function(n){ return String(n || '').trim().toLowerCase(); })
+    .filter(Boolean);
+
   LO_cmGetSeriesData().then(function(data){
     var result = (data.masters || []).filter(function(m){
       var authorsSet = data.labelAuthors[m.seriesKey] || {};
-      return !!authorsSet[authorName];
+      return nameList.some(function(n){ return !!authorsSet[n]; });
     });
-    // Series yang chapternya (atau post series-nya) terakhir diupdate
-    // ditaruh paling atas/kiri (grid diisi berurutan kiri-ke-kanan,
-    // atas-ke-bawah), sesuai urutan array ini.
     result.forEach(function(m){
       m.updated = (data.labelUpdated && data.labelUpdated[m.seriesKey]) || 0;
     });
