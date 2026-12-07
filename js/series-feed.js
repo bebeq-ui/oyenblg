@@ -1,29 +1,18 @@
-/* langitoren: series-feed.js (diekstrak dari tema, baris 1086) */
-/**/
+/* langitoren: series-feed.js */
 const clwd={
     arr:new Array,
     compile:function(){
         const t=this;
         if(t.d1p&&!t.d1Merged){t.d1Merged=!0;return void t.d1p.then(function(){t.d1Items&&t.d1Items.length&&(t.arr=t.d1Items.concat(t.arr)),t.compile()})}
-        // Buang postingan info Series dari daftar, TIDAK PEDULI di posisi
-        // mana dia muncul di hasil feed. Sebelumnya logic ini cuma cek
-        // t.arr[0] lalu digeser ke belakang kalau tidak cocok pola chapter
-        // - itu HANYA berhasil kalau postingan Series kebetulan jadi yang
-        // paling baru tanggal publish-nya (makanya harus manual diubah ke
-        // "Otomatis" tiap update chapter supaya rapi). Sekarang postingan
-        // Series dikenali dari judulnya yang TIDAK cocok pola manapun
-        // (Chapter/Volume/Episode/Ch./Prologue/Oneshot/Side Story), lalu
-        // dibuang dari array apapun urutan publishnya.
         t.arr = t.arr.filter(a => t.settings.title.some(o => a.title.includes(o.in)));
         const e=t.arr.length;
         let n="<ul>",
         s='<div class="lastend grid grid-cols-2 gap-1">';
-        
+
         jQuery.each(t.arr,function(i,a){
             let l=a.title;
             let labelHtml = '';
-            
-            // Add label indicators if present
+
             if(a.labels) {
                 if(a.labels.includes('End')) {
                     labelHtml += '<span class="end ms-2">End</span>';
@@ -33,21 +22,20 @@ const clwd={
                 }
             }
 
-                var isLocked = a.labels && a.labels.includes('Lock');
-                var isFree   = a.labels && a.labels.includes('Free');
-                var isPw     = isLocked && a.labels && a.labels.includes('pw');
-                var thumbHtml = a.thumbnail
-                  ? (isPw
-                      ? `<div class="relative flex-shrink-0" style="width:120px;height:70px"><img class="ch-thumb w-full h-full object-cover" src="${a.thumbnail}" loading="lazy" style="filter:brightness(0.6)"/><div class="absolute inset-0 flex items-center justify-center" style="background:rgba(0,0,0,0.5)"><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.7"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="15.5" r="1.5"/></svg></div></div>`
-                      : (isLocked && !isFree
-                          ? `<div class="relative flex-shrink-0" style="width:120px;height:70px"><img class="ch-thumb w-full h-full object-cover" src="${a.thumbnail}" loading="lazy"/><div class="absolute inset-0 flex items-center justify-center" style="background:rgba(0,0,0,0.55)"><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div></div>`
-                          : `<img class="ch-thumb" src="${a.thumbnail}" loading="lazy"/>`))
-                  : '';
+            var isLocked = a.labels && a.labels.includes('Lock');
+            var isFree   = a.labels && a.labels.includes('Free');
+            var isPw     = isLocked && a.labels && a.labels.includes('pw');
+            var thumbHtml = a.thumbnail
+              ? (isPw
+                  ? `<div class="relative flex-shrink-0" style="width:120px;height:70px"><img class="ch-thumb w-full h-full object-cover" src="${a.thumbnail}" loading="lazy" style="filter:brightness(0.6)"/><div class="absolute inset-0 flex items-center justify-center" style="background:rgba(0,0,0,0.5)"><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.7"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="15.5" r="1.5"/></svg></div></div>`
+                  : (isLocked && !isFree
+                      ? `<div class="relative flex-shrink-0" style="width:120px;height:70px"><img class="ch-thumb w-full h-full object-cover" src="${a.thumbnail}" loading="lazy"/><div class="absolute inset-0 flex items-center justify-center" style="background:rgba(0,0,0,0.55)"><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div></div>`
+                      : `<img class="ch-thumb" src="${a.thumbnail}" loading="lazy"/>`))
+              : '';
             jQuery.each(t.settings.title,function(t,e){
                 if(l.includes(e.in)){var after=l.split(e.in)[1];var chNumMatch=after.match(/^[\s]*([\d]+(?:[.\-][\d]+)?)(.*)/);if(chNumMatch){var chNum=chNumMatch[1];var rest=chNumMatch[2].replace(/^\s*[-:]\s*/,"").trim();if(rest&&/^[\d]+$/.test(rest.replace(/\s/g,""))){l=e.out+" "+chNum;}else{l=rest.length>0?e.out+" "+chNum+" : "+rest:e.out+" "+chNum;}}else{var titleAfter=after.replace(/^\s*[-:]\s*|\s+$/g,"").trim();l=titleAfter.length>0?e.out+" "+titleAfter:e.out;}}
             });
             {
-            // Badge NEW: chapter diupdate dalam 24 jam terakhir (dari ZeistManga)
             var isNew = (function(){ try { var d=new Date(a.updated||a.published||''); return !isNaN(d)&&(Date.now()-d)<86400000; } catch(e){ return false; } })();
             var newBadge = isNew ? '<span class=\"ms-1 px-1 rounded bg-green-500 text-[0.5rem] text-white font-bold animate-pulse shadow\">NEW</span>' : '';
             var lockItemStyle = isPw
@@ -65,20 +53,17 @@ const clwd={
                   ? '<span class="vcn mx-2 flex-shrink-0" style="color:#eab308"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>'
                   : '<span class="vcn mx-2 flex-shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 256 256"><g fill="currentColor"><path d="M232 56v144a16 16 0 0 1-16 16H40a16 16 0 0 1-16-16V56a16 16 0 0 1 16-16h176a16 16 0 0 1 16 16Z" opacity=".2"/><path d="m205.66 85.66l-96 96a8 8 0 0 1-11.32 0l-40-40a8 8 0 0 1 11.32-11.32L104 164.69l90.34-90.35a8 8 0 0 1 11.32 11.32Z"/></g></svg></span>';
             var chTextColor = isPw ? 'style="color:#9333ea"' : isFree ? 'style="color:#16a34a"' : isLocked ? 'style="color:#ca8a04"' : '';
-            n+=`<li class="relative" data-ch-url="${a.link}" data-author="${(a.authorName||'').replace(/"/g,'&quot;')}" ${lockItemStyle}><a class="eph-num my-1 flex items-center py-0 px-0 overflow-hidden transition-all focus:ring-2 focus:ring-accent duration-300 ${(isLocked&&!isFree)?'':'bg-white dark:bg-gray-800/50 '}hover:bg-gray-300 dark:hover:bg-gray-700" href="${a.link}">${thumbHtml}${lockIcon}<span class="chapternum flex-1 py-1.5 min-w-0 overflow-hidden" ${chTextColor}><span class="block truncate">${l}</span>${labelHtml}${newBadge}</span><div class="flex flex-col items-end shrink-0 px-2"><span class="chapterdate text-gray-400 dark:text-gray-600 text-sm">${a.published}</span><span class="ch-uploader flex items-center gap-1 mt-0.5"><span class="ch-uploader-name text-gray-500 dark:text-gray-400 text-xs truncate max-w-[80px]" data-lo-uploader="${(a.authorName||'').replace(/"/g,'&quot;')}">${a.authorName||'...'}</span>
-</span></div></a></li>`
+            n+=`<li class="relative" data-ch-url="${a.link}" data-author="${(a.authorName||'').replace(/"/g,'&quot;')}" ${lockItemStyle}><a class="eph-num my-1 flex items-center py-0 px-0 overflow-hidden transition-all focus:ring-2 focus:ring-accent duration-300 ${(isLocked&&!isFree)?'':'bg-white dark:bg-gray-800/50 '}hover:bg-gray-300 dark:hover:bg-gray-700" href="${a.link}">${thumbHtml}${lockIcon}<span class="chapternum flex-1 py-1.5 min-w-0 overflow-hidden" ${chTextColor}><span class="block truncate">${l}</span>${labelHtml}${newBadge}</span><div class="flex flex-col items-end shrink-0 px-2"><span class="chapterdate text-gray-400 dark:text-gray-600 text-sm">${a.published}</span><span class="ch-uploader flex items-center gap-1 mt-0.5"><span class="ch-uploader-name text-gray-500 dark:text-gray-400 text-xs truncate max-w-[80px]" data-lo-uploader="${(a.authorName||'').replace(/"/g,'&quot;')}">${a.authorName||'...'}</span></span></div></a></li>`
             }
         }),
         s+="</div>",
-        n+="</ul>",
-                document.getElementById("clwd").innerHTML=`${s+n}`;
-        // Catatan: pengisian box "Anggota yang berkontribusi" (avatar + badge)
-        // sepenuhnya ditangani oleh script #aside-contributor-list.
-        // Di sini cukup trigger fetch nama uploader per-baris chapter.
+        n+="</ul>";
+        var clwdEl = document.getElementById("clwd");
+        clwdEl.innerHTML=`${s+n}`;
+        if(typeof window.LO_scanUploaderSpans==='function') window.LO_scanUploaderSpans(clwdEl);
         setTimeout(function(){
             if(typeof window.chUploaderFetch==='function') window.chUploaderFetch(t.settings.cat||"");
         }, 200);
-
     },
     get:function(t){
         const e=this;
@@ -87,9 +72,9 @@ const clwd={
             type:"get",
             dataType:"jsonp",
             success:function(n){
-                                "entry"in n.feed?(n.feed.entry.forEach(n=>{
-                    var postLabels = n.category ? n.category.map(cat=>cat.term) : [];
-                    var upTag = postLabels.find(l => l.indexOf("~up:") === 0);
+                "entry"in n.feed?(n.feed.entry.forEach(n=>{
+                    var labels = n.category ? n.category.map(cat=>cat.term) : [];
+                    var upTag = labels.find(lb => lb && lb.indexOf("~up:") === 0);
                     var resolvedAuthor = upTag
                       ? upTag.slice(4).trim()
                       : ((n.author&&n.author[0]&&n.author[0].name&&n.author[0].name.$t)||"");
@@ -98,10 +83,10 @@ const clwd={
                         link:n.link.find(t=>"alternate"==t.rel).href,
                         updated:n.updated.$t,
                         published:"function"==typeof timeAgo?timeAgo(new Date(n.updated.$t)):e.timeStirng(n.updated.$t),
-                        labels:postLabels,
+                        labels:labels,
                         authorName:resolvedAuthor,
-                        authorAvatar:upTag ? "" : (function(){
-                          if(!n.author||!n.author[0])return"";
+                        authorAvatar:(function(){
+                          if(upTag||!n.author||!n.author[0])return"";
                           var img=n.author[0]["gd$image"];
                           if(img&&img.src&&img.src.indexOf("http")===0)return img.src.replace(/\/s\d+-c\//, "/s40-c/");
                           return"";
@@ -113,7 +98,7 @@ const clwd={
                           var c=(n.content&&n.content.$t)||(n.summary&&n.summary.$t)||"";
                           var p=c.split('src="');if(p.length<2)return"";var u=p[1].split('"')[0];return u.indexOf("http")===0?u:"";
                         })()
-                    });
+                    })
                 }),
                 n.feed.entry.length>=e.settings.max?(e.settings.start+=e.settings.max,e.run(e.settings.cat)):e.compile()):(0!=e.arr.length||e.d1p)&&e.compile()
             },
@@ -158,13 +143,10 @@ const clwd={
     }
 };
 
-// ── clwdD1: daftar chapter untuk series buatan sistem upload (data dari D1) ──
-// Series lama tetap memakai clwd.run(...). Ganti GANTI-INI dengan URL Worker upload.
 window.clwdD1 = {
-  api: 'https://langitoren-upload.langitoren00.workers.dev', 
-  readUrl: '/p/read.html',                                  
+  api: 'https://langitoren-upload.langitoren00.workers.dev',
+  readUrl: '/p/read.html',
 
-  // nama tampilan uploader dari Firestore (users/{uid}), maks 30 uid unik
   names: function (items) {
     var uids = [], seen = {};
     items.forEach(function (c) { if (c.uploader_uid && !seen[c.uploader_uid]) { seen[c.uploader_uid] = 1; uids.push(c.uploader_uid); } });
@@ -187,14 +169,12 @@ window.clwdD1 = {
     });
   },
 
-  // Chapter D1 -> bentuk data yang sama dengan feed Blogger (terbaru dulu)
   items: function (id) {
     var self = this;
     if (!id || self.api.indexOf('GANTI-INI') !== -1) return Promise.resolve([]);
     return fetch(self.api + '/series/chapters?series=' + encodeURIComponent(id))
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        // Chapter yang sudah punya post Blogger (c.url) tampil lewat feed Blogger; di sini hanya yang masih antre.
         var queued = (j.ok ? j.items : []).filter(function (c) { return !c.url; });
         if (!queued.length) return [];
         return self.names(queued).then(function (names) {
@@ -216,14 +196,10 @@ window.clwdD1 = {
       .catch(function () { return []; });
   },
 
-  // Dipanggil clwd.run: ambil chapter D1 paralel dengan feed Blogger (series lama yang sudah diimpor)
   prefetch: function (obj, id) {
     if (obj.d1p) return;
     obj.d1p = this.items(id).then(function (arr) { obj.d1Items = arr; });
   },
 
-  // Kompatibilitas: post Series lama yang memanggil clwdD1.run(id) -> pakai clwd.run (otomatis menggabungkan antrean)
   run: function (id) { clwd.run(id); }
 };
-
-/**/
