@@ -2,6 +2,16 @@
   var overlay = document.getElementById('lo-support-overlay');
   if (!overlay) return;
 
+  // Pastikan hanya muncul di halaman Chapter (bukan Series)
+  var isChapter = !!(
+    document.getElementById('reader') ||
+    document.getElementById('lo-novel-reader') ||
+    document.getElementById('video-reader') ||
+    document.getElementById('nextPrevJSbottom') ||
+    document.querySelector('a[rel="tag"][href*="/search/label/Chapter"]')
+  );
+  if (!isChapter) return;
+
   var STORAGE_KEY = 'lo_support_popup_last';
   var COOLDOWN_MS = 6 * 60 * 60 * 1000;
 
