@@ -68,7 +68,7 @@ const clwd={
     get:function(t){
         const e=this;
         t.ajax({
-            url:`/feeds/posts/default/-/${this.settings.cat}?alt=json-in-script&start-index=${this.settings.start}&max-results=${this.settings.max}&fields=entry(title,link,updated,category,author,media:thumbnail)`,
+            url:`/feeds/posts/default/-/${this.settings.cat}?alt=json-in-script&start-index=${this.settings.start}&max-results=${this.settings.max}&fields=entry(title,link,updated,category,author,media:thumbnail,content)`,
             type:"get",
             dataType:"jsonp",
             success:function(n){
