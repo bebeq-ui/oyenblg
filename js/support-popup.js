@@ -3,13 +3,14 @@
   if (!overlay) return;
 
   var STORAGE_KEY = 'lo_support_popup_last';
-  var COOLDOWN_MS = 6 * 60 * 60 * 1000; // muncul maksimal 1x per 6 jam
+  var COOLDOWN_MS = 6 * 60 * 60 * 1000;
 
   function closePopup() {
     overlay.style.display = 'none';
-    overlay.classList.remove('active');
+    overlay.classList.remove('active', 'show', 'open');
     document.body.style.overflow = '';
   }
+  window.closeLoSupportPopup = closePopup;
 
   function openPopup() {
     try {
@@ -22,12 +23,19 @@
   }
 
   overlay.addEventListener('click', function(e) {
-    if (e.target === overlay || e.target.closest('.lo-support-close, [data-close-support]')) {
+    if (e.target === overlay) {
+      closePopup();
+      return;
+    }
+    var btn = e.target.closest('button, [role="button"], .lo-support-close, [data-close-support]');
+    if (btn && !btn.closest('a[href]')) {
+      e.preventDefault();
       closePopup();
     }
-  });
+  }, true);
+
   document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape' && overlay.style.display === 'flex') closePopup();
+    if (e.key === 'Escape') closePopup();
   });
 
   var shown = false;
