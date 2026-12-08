@@ -1,0 +1,240 @@
+/* ==========================================================================
+   langitoren-custom.css
+   Gabungan CSS komponen widget, chatbox, reader, modal, dan footer
+   ========================================================================== */
+
+/* 1. Collapsible Widgets (Sidebar & Pembaruan Terakhir) */
+.widget-collapsible-title {
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.widget-collapsible-title .collapse-chevron {
+  transition: transform 0.25s ease;
+  flex-shrink: 0;
+}
+.widget-collapsible-title.is-collapsed .collapse-chevron {
+  transform: rotate(-90deg);
+}
+.widget-collapse-body {
+  overflow: hidden;
+  transition: max-height 0.28s ease, opacity 0.22s ease;
+}
+.widget-collapse-body.is-collapsed {
+  max-height: 0 !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 2. Widget Lanjutkan Melihat / Membaca (#ctWrap) */
+#ctWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+#ctWrap .ct-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem;
+  border-radius: 0.65rem;
+  background: rgba(148, 163, 184, 0.08);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+#ctWrap .ct-item:hover {
+  background: rgba(88, 161, 200, 0.14);
+  transform: translateX(2px);
+}
+#ctWrap .ct-thumb {
+  width: 44px;
+  height: 58px;
+  border-radius: 0.45rem;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #1e293b;
+}
+
+/* 3. Chatbox Toolbar & Preview (#cbxWrap) */
+#cbxWrap {
+  position: relative;
+}
+#cbxWrap .cbx-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+}
+#cbxWrap .cbx-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  margin-bottom: 0.4rem;
+  border-radius: 0.5rem;
+  background: rgba(88, 161, 200, 0.12);
+  border: 1px solid rgba(88, 161, 200, 0.28);
+  font-size: 0.75rem;
+}
+#cbxWrap .cbx-preview img {
+  max-height: 56px;
+  border-radius: 0.375rem;
+  object-fit: cover;
+}
+
+/* 4. Popular Posts Tabs (#HTML100) */
+.pop-tab-btn {
+  padding: 0.3rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+  background: transparent;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+.dark .pop-tab-btn {
+  color: #94a3b8;
+}
+.pop-tab-btn.active,
+.pop-tab-btn[aria-selected="true"] {
+  background-color: var(--accent, #58a1c8);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(88, 161, 200, 0.35);
+}
+.pop-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+}
+.pop-item:last-child {
+  border-bottom: none;
+}
+
+/* 5. Footer Foreground Theme Variants */
+#site-footer[data-fg="light"] {
+  color: #f8fafc;
+}
+#site-footer[data-fg="light"] a {
+  color: #e2e8f0;
+}
+#site-footer[data-fg="dark"] {
+  color: #0f172a;
+}
+#site-footer[data-fg="dark"] a {
+  color: #1e293b;
+}
+
+/* 6. Scroll To Top Button (#scrollTopBtn) */
+#scrollTopBtn {
+  position: fixed;
+  right: 1rem;
+  bottom: 1.25rem;
+  z-index: 45;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  background-color: var(--accent, #58a1c8);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease;
+  cursor: pointer;
+}
+#scrollTopBtn.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+#scrollTopBtn:hover {
+  filter: brightness(1.08);
+}
+
+/* 7. Music Widget (#mw-btn, #mw-peek, #mw-overlay) */
+#mw-btn {
+  position: fixed;
+  left: 1rem;
+  bottom: 1.25rem;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  cursor: pointer;
+}
+#mw-btn:hover {
+  transform: scale(1.05);
+}
+#mw-peek {
+  position: fixed;
+  left: 1rem;
+  bottom: 4.5rem;
+  z-index: 45;
+  border-radius: 0.875rem;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.28);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+#mw-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+#mw-overlay.open,
+#mw-overlay.active {
+  display: flex;
+}
+
+/* 8. Support / Donasi Overlay (#lo-support-overlay) */
+#lo-support-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(15, 23, 42, 0.7);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+#lo-support-overlay.open,
+#lo-support-overlay.active {
+  display: flex;
+}
+
+/* 9. Custom Scrollbar Modal Kontributor */
+#contrib-modal-series::-webkit-scrollbar {
+  width: 5px;
+}
+#contrib-modal-series::-webkit-scrollbar-track {
+  background: transparent;
+}
+#contrib-modal-series::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 9999px;
+}
+#contrib-modal-series::-webkit-scrollbar-thumb:hover {
+  background: var(--accent, #58a1c8);
+}
+
+/* 10. Proteksi Gambar Reader */
+#reader img {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
