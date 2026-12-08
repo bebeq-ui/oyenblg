@@ -2,18 +2,32 @@
   var overlay = document.getElementById('lo-support-overlay');
   if (!overlay) return;
 
-  // Pastikan hanya muncul di halaman Chapter (bukan Series)
-  var isChapter = !!(
+  // 1. Wajib berhenti jika ini halaman Series
+  var ctxLabels = (window.LO_PAGE_CTX && Array.isArray(window.LO_PAGE_CTX.labels))
+    ? window.LO_PAGE_CTX.labels
+    : [];
+  var isSeries = !!(
+    document.getElementById('clwd') ||
+    document.getElementById('extra-info') ||
+    document.getElementById('synopsis') ||
+    ctxLabels.indexOf('Series') !== -1
+  );
+  if (isSeries) return;
+
+  // 2. Pastikan benar-benar halaman Chapter
+  var postContainer = document.querySelector('.post, article, main');
+  var hasChapterTag = ctxLabels.indexOf('Chapter') !== -1 || !!(
+    postContainer && postContainer.querySelector('a[rel="tag"][href*="/search/label/Chapter"]')
+  );
+  var hasReaderEl = !!(
     document.getElementById('reader') ||
     document.getElementById('lo-novel-reader') ||
-    document.getElementById('video-reader') ||
-    document.getElementById('nextPrevJSbottom') ||
-    document.querySelector('a[rel="tag"][href*="/search/label/Chapter"]')
+    document.getElementById('video-reader')
   );
-  if (!isChapter) return;
+  if (!hasChapterTag && !hasReaderEl) return;
 
   var STORAGE_KEY = 'lo_support_popup_last';
-  var COOLDOWN_MS = 6 * 60 * 60 * 1000;
+  var COOLDOWN_MS = 20 * 60 * 1000; // 20 menit (ubah jadi 20 * 1000 jika ingin 20 detik)
 
   function closePopup() {
     overlay.style.display = 'none';
@@ -32,6 +46,7 @@
     overlay.classList.add('active');
   }
 
+  // Tutup saat klik latar gelap atau tombol "Nanti Saja" / tutup
   overlay.addEventListener('click', function(e) {
     if (e.target === overlay) {
       closePopup();
