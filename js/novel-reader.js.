@@ -1,0 +1,72 @@
+(function(){
+  var THEMES = {
+    dark:  { bg: '#18181b', text: '#e4e4e7', border: '#3f3f46', card: '#27272a' },
+    sepia: { bg: '#f4ecd8', text: '#5b4636', border: '#d5c6a9', card: '#ebe0c8' },
+    light: { bg: '#ffffff', text: '#18181b', border: '#e4e4e7', card: '#f4f4f5' }
+  };
+
+  var DEFAULTS = { theme: 'dark', size: 17, line: 1.85, font: 'sans', align: 'left' };
+
+  function loadCfg() {
+    try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('lo_novel_cfg') || '{}')); }
+    catch(e) { return Object.assign({}, DEFAULTS); }
+  }
+  function saveCfg(cfg) {
+    try { localStorage.setItem('lo_novel_cfg', JSON.stringify(cfg)); } catch(e) {}
+  }
+
+  function applyCfg(cfg) {
+    var box = document.getElementById('lo-novel-reader') || document.querySelector('.novel-content, #reader');
+    if (!box) return;
+    var t = THEMES[cfg.theme] || THEMES.dark;
+    box.style.backgroundColor = t.bg;
+    box.style.color = t.text;
+    box.style.fontSize = cfg.size + 'px';
+    box.style.lineHeight = String(cfg.line);
+    box.style.textAlign = cfg.align;
+    box.style.fontFamily = cfg.font === 'serif'
+      ? 'Georgia, Cambria, "Times New Roman", Times, serif'
+      : 'ui-sans-serif, system-ui, -apple-system, sans-serif';
+
+    document.querySelectorAll('[data-nr-theme]').forEach(function(btn) {
+      var active = btn.getAttribute('data-nr-theme') === cfg.theme;
+      btn.style.outline = active ? '2px solid #f97316' : 'none';
+    });
+    document.querySelectorAll('[data-nr-font]').forEach(function(btn) {
+      var active = btn.getAttribute('data-nr-font') === cfg.font;
+      btn.classList.toggle('bg-orange-500', active);
+      btn.classList.toggle('text-white', active);
+    });
+    var sizeLbl = document.getElementById('nr-size-val');
+    if (sizeLbl) sizeLbl.textContent = cfg.size + 'px';
+    var lineLbl = document.getElementById('nr-line-val');
+    if (lineLbl) lineLbl.textContent = cfg.line;
+  }
+
+  function initNovelReader() {
+    var box = document.getElementById('lo-novel-reader') || document.querySelector('.novel-content, #reader');
+    if (!box) return;
+    var cfg = loadCfg();
+    applyCfg(cfg);
+
+    document.addEventListener('click', function(e) {
+      var tBtn = e.target.closest('[data-nr-theme]');
+      if (tBtn) { cfg.theme = tBtn.getAttribute('data-nr-theme'); saveCfg(cfg); applyCfg(cfg); return; }
+
+      var fBtn = e.target.closest('[data-nr-font]');
+      if (fBtn) { cfg.font = fBtn.getAttribute('data-nr-font'); saveCfg(cfg); applyCfg(cfg); return; }
+
+      var aBtn = e.target.closest('[data-nr-align]');
+      if (aBtn) { cfg.align = aBtn.getAttribute('data-nr-align'); saveCfg(cfg); applyCfg(cfg); return; }
+
+      if (e.target.closest('#nr-size-inc')) { cfg.size = Math.min(28, cfg.size + 1); saveCfg(cfg); applyCfg(cfg); return; }
+      if (e.target.closest('#nr-size-dec')) { cfg.size = Math.max(13, cfg.size - 1); saveCfg(cfg); applyCfg(cfg); return; }
+      if (e.target.closest('#nr-line-inc')) { cfg.line = Math.min(2.6, Math.round((cfg.line + 0.15) * 100) / 100); saveCfg(cfg); applyCfg(cfg); return; }
+      if (e.target.closest('#nr-line-dec')) { cfg.line = Math.max(1.3, Math.round((cfg.line - 0.15) * 100) / 100); saveCfg(cfg); applyCfg(cfg); return; }
+      if (e.target.closest('#nr-reset'))    { cfg = Object.assign({}, DEFAULTS); saveCfg(cfg); applyCfg(cfg); return; }
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initNovelReader);
+  else initNovelReader();
+})();
