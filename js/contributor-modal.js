@@ -14,29 +14,22 @@ function _cmRgbToHex(r, g, b) {
 function _cmDarken(rgb, amount) {
   return _cmRgbToHex(rgb.r * (1 - amount), rgb.g * (1 - amount), rgb.b * (1 - amount));
 }
-function _cmLighten(rgb, amount) {
-  return _cmRgbToHex(
-    rgb.r + (255 - rgb.r) * amount,
-    rgb.g + (255 - rgb.g) * amount,
-    rgb.b + (255 - rgb.b) * amount
-  );
-}
-function _cmReadableAccent(hex, isDark) {
-  var rgb = _cmHexToRgb(hex);
-  if (!rgb) return '#58a1c8';
-  var lum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
-  if (isDark && lum < 0.48) {
-    var lift = Math.min(0.75, Math.max(0.28, (0.56 - lum) * 1.35));
-    return _cmLighten(rgb, lift);
-  }
-  if (!isDark && lum > 0.78) {
-    var drop = Math.min(0.45, (lum - 0.62) * 1.2);
-    return _cmDarken(rgb, drop);
-  }
-  return _cmRgbToHex(rgb.r, rgb.g, rgb.b);
-}
 function _cmIsDark() {
   return document.documentElement.classList.contains('dark');
+}
+
+/* Terangkan aksen sampai terbaca di latar gelap #1f2937 */
+function _cmReadable(rgb) {
+  function lum(r, g, b) {
+    var v = [r, g, b].map(function(x){ x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); });
+    return .2126 * v[0] + .7152 * v[1] + .0722 * v[2];
+  }
+  var bg = lum(31, 41, 55), r, g, b;
+  for (var t = 0; t <= 1.001; t += .05) {
+    r = rgb.r + (255 - rgb.r) * t; g = rgb.g + (255 - rgb.g) * t; b = rgb.b + (255 - rgb.b) * t;
+    if ((lum(r, g, b) + .05) / (bg + .05) >= 4.5) break;
+  }
+  return _cmRgbToHex(r, g, b);
 }
 
 function openContribModal(encodedName, encodedAvatar) {
@@ -51,15 +44,13 @@ function openContribModal(encodedName, encodedAvatar) {
   var bannerImg = document.getElementById('contrib-modal-banner-img');
   var avatarWrap = document.getElementById('contrib-modal-avatar-wrap');
   var publicLink = document.getElementById('contrib-modal-public-link');
-  var isDark = _cmIsDark();
 
   bannerWrap.style.display = 'none';
   bannerImg.src = '';
   avatarWrap.style.transform = '';
   avatarWrap.style.marginBottom = '0.75rem';
   publicLink.style.display = 'none';
-  box.style.fontFamily = "'Poppins', sans-serif";
-  box.style.background = isDark ? '#1f2937' : '#f7f5f2';
+  box.style.background = '#1f2937';
   box.style.setProperty('--cm-accent', '#58a1c8');
   box.style.setProperty('--cm-accent-dark', '#2d7aaa');
 
@@ -89,17 +80,8 @@ function openContribModal(encodedName, encodedAvatar) {
         }
         var rgb = res.themeColor ? _cmHexToRgb(res.themeColor) : null;
         if (rgb) {
-          box.style.setProperty('--cm-accent', _cmReadableAccent(res.themeColor, isDark));
+          box.style.setProperty('--cm-accent', _cmReadable(rgb));
           box.style.setProperty('--cm-accent-dark', _cmDarken(rgb, .3));
-          var mix = isDark
-            ? { base: { r: 31, g: 41, b: 55 }, amt: .28 }
-            : { base: { r: 255, g: 253, b: 250 }, amt: .14 };
-          var blended = _cmRgbToHex(
-            rgb.r * mix.amt + mix.base.r * (1 - mix.amt),
-            rgb.g * mix.amt + mix.base.g * (1 - mix.amt),
-            rgb.b * mix.amt + mix.base.b * (1 - mix.amt)
-          );
-          box.style.background = blended;
         }
         if (res.banner) {
           bannerImg.src = res.banner;
@@ -222,7 +204,7 @@ function LO_cmSeriesImage(p) {
   return img;
 }
 
-var LO_CM_SERIES_CACHE_KEY = 'lo_cm_series_cache_v2';
+var LO_CM_SERIES_CACHE_KEY = 'lo_cm_series_cache_v3';
 var LO_CM_SERIES_CACHE_TTL = 10 * 60 * 1000;
 
 function LO_cmLoadSeriesCache() {
@@ -271,13 +253,16 @@ function LO_cmGetSeriesData() {
           seenMasterUrl[p.url] = true;
           var labels = p.labels || [];
           if (labels.indexOf('Chapter') !== -1) return;
+          var isAnime = labels.indexOf('Anime') !== -1;
+          if (isAnime && labels.indexOf('Series') === -1) return;
           var seriesKey = LO_cmExtractClwdLabel(p.content) || LO_cmExtractSeriesLabel(labels);
           if (!seriesKey) return;
           seriesMasters.push({
             title: (p.title || '').trim(),
             link: LO_cmBuildCleanLink(p.url, labels),
             image: LO_cmSeriesImage(p),
-            seriesKey: seriesKey
+            seriesKey: seriesKey,
+            isAnime: isAnime
           });
         });
         if (data.nextPageToken) {
@@ -293,7 +278,7 @@ function LO_cmGetSeriesData() {
     var url = 'https://www.googleapis.com/blogger/v3/blogs/' + BLOG_ID
       + '/posts?labels=' + encodeURIComponent(seriesKey)
       + '&maxResults=50'
-      + '&fields=' + encodeURIComponent('items(labels,author/displayName,updated),nextPageToken')
+      + '&fields=' + encodeURIComponent('items(title,labels,author/displayName,updated),nextPageToken')
       + '&key=' + API_KEY;
     if (pageToken) url += '&pageToken=' + encodeURIComponent(pageToken);
 
@@ -304,9 +289,13 @@ function LO_cmGetSeriesData() {
         items.forEach(function(p){
           var t = p.updated ? Date.parse(p.updated) : 0;
           if (t && t > updatedRef.value) updatedRef.value = t;
+          // Hanya catat pengunggah Chapter/Episode (abaikan post info Series)
           if (LO_cmIsSeriesInfoPost(p.labels || [])) return;
           var n = LO_cmPostUploader(p);
-          if (n) authorsSet[n.toLowerCase()] = true;
+          if (!n) return;
+          var isEp = (p.labels || []).indexOf('Anime') !== -1 || /(^|[\s\-:])(episode|eps?\.?)\s*\d/i.test(p.title || '');
+          authorsSet[n.toLowerCase()] = true;
+          authorsSet[(isEp ? 'a:' : 'k:') + n.toLowerCase()] = true;
         });
         if (data.nextPageToken) {
           fetchAuthorsForSeries(seriesKey, data.nextPageToken, authorsSet, updatedRef, onDone);
@@ -329,7 +318,8 @@ function LO_cmGetSeriesData() {
     function afterMasters() {
       var uniqueMasters = {};
       seriesMasters.forEach(function(sm){
-        if (!uniqueMasters[sm.seriesKey]) uniqueMasters[sm.seriesKey] = sm;
+        var id = (sm.isAnime ? 'a:' : 'k:') + sm.seriesKey;
+        if (!uniqueMasters[id]) uniqueMasters[id] = sm;
       });
       var keys = Object.keys(uniqueMasters);
       if (keys.length === 0) {
@@ -338,15 +328,17 @@ function LO_cmGetSeriesData() {
       }
       var labelAuthors = {};
       var labelUpdated = {};
-      var pending = keys.length;
-      keys.forEach(function(key){
+      var masters = keys.map(function(k){ return uniqueMasters[k]; });
+      var names = masters.map(function(m){ return m.seriesKey; }).filter(function(n, i, a){ return a.indexOf(n) === i; });
+      var pending = names.length;
+      names.forEach(function(key){
         fetchAuthorsForSeries(key, null, {}, { value: 0 }, function(authorsSet, lastUpdated){
           labelAuthors[key] = authorsSet;
           labelUpdated[key] = lastUpdated || 0;
           pending--;
           if (pending <= 0) {
             resolveAll({
-              masters: keys.map(function(k){ return uniqueMasters[k]; }),
+              masters: masters,
               labelAuthors: labelAuthors,
               labelUpdated: labelUpdated
             });
@@ -364,7 +356,7 @@ function LO_cmGetSeriesData() {
 
 function LO_cmRenderContribSeriesGrid(container, foundSeries) {
   if (foundSeries.length === 0) {
-    container.innerHTML = '<div style="text-align:center;padding:1rem 0;color:#6b7280;font-size:0.8rem;">Belum ada series.</div>';
+    container.innerHTML = '<div style="text-align:center;padding:1rem 0;color:#9ca3af;font-size:0.8rem;">Belum ada series.</div>';
     return;
   }
   LO_cmGetPopularCandidatesMap().then(function(map){
@@ -374,16 +366,46 @@ function LO_cmRenderContribSeriesGrid(container, foundSeries) {
   }).catch(function(){}).then(function(){
     var html = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;">';
     foundSeries.forEach(function(s) {
-      html += '<a href="' + s.link + '" style="display:block;text-decoration:none;border-radius:0.5rem;overflow:hidden;background:#374151;background:color-mix(in srgb, var(--cm-accent, #58a1c8) 22%, #1f2937);">'
+      html += '<a href="' + s.link + '" style="display:block;text-decoration:none;border-radius:0.5rem;overflow:hidden;background:#374151;">'
         + '<div style="position:relative;padding-bottom:140%;overflow:hidden;">'
         + '<img src="' + s.image + '" alt="' + s.title.replace(/"/g, '&quot;') + '" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;"/>'
         + '</div>'
-        + '<div style="padding:0.35rem 0.4rem;font-size:0.65rem;color:#d1d5db;color:color-mix(in srgb, var(--cm-accent, #58a1c8) 55%, #e5e7eb);line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">' + s.title + '</div>'
+        + '<div style="padding:0.35rem 0.4rem;font-size:0.65rem;color:#e5e7eb;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">' + s.title + '</div>'
         + '</a>';
     });
     html += '</div>';
     container.innerHTML = html;
   });
+}
+
+function LO_cmRenderContribTabs(container, found) {
+  var tabs = document.createElement('div');
+  var body = document.createElement('div');
+  tabs.style.cssText = 'display:flex;gap:0.4rem;margin-bottom:0.6rem;';
+  var buttons = [['Komik & Novel', false], ['Anime', true]].map(function(t) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = t[0];
+    btn.onclick = function() {
+      buttons.forEach(function(x) {
+        var on = x === btn;
+        x.style.background = on ? '#374151' : 'transparent';
+        x.style.color = on ? '#ffffff' : '#9ca3af';
+        x.style.borderColor = on ? 'var(--cm-accent)' : '#4b5563';
+      });
+      var pane = document.createElement('div');
+      body.innerHTML = '';
+      body.appendChild(pane);
+      LO_cmRenderContribSeriesGrid(pane, found.filter(function(s){ return !!s.isAnime === t[1]; }));
+    };
+    btn.style.cssText = 'padding:0.3rem 0.8rem;border-radius:99px;border:1px solid #4b5563;font:600 0.72rem Poppins,sans-serif;cursor:pointer;';
+    tabs.appendChild(btn);
+    return btn;
+  });
+  container.innerHTML = '';
+  container.appendChild(tabs);
+  container.appendChild(body);
+  buttons[0].click();
 }
 
 function fetchContribSeries(authorNames, container) {
@@ -394,14 +416,17 @@ function fetchContribSeries(authorNames, container) {
   LO_cmGetSeriesData().then(function(data){
     var result = (data.masters || []).filter(function(m){
       var authorsSet = data.labelAuthors[m.seriesKey] || {};
-      return nameList.some(function(n){ return !!authorsSet[n]; });
+      /* Label sama dipakai komik & anime: pisahkan pengunggah chapter vs episode */
+      var shared = data.masters.some(function(o){ return o.seriesKey === m.seriesKey && !!o.isAnime !== !!m.isAnime; });
+      var prefix = shared ? (m.isAnime ? 'a:' : 'k:') : '';
+      return nameList.some(function(n){ return !!authorsSet[prefix + n]; });
     });
     result.forEach(function(m){
       m.updated = (data.labelUpdated && data.labelUpdated[m.seriesKey]) || 0;
     });
     result.sort(function(a, b){ return b.updated - a.updated; });
-    LO_cmRenderContribSeriesGrid(container, result);
+    LO_cmRenderContribTabs(container, result);
   }).catch(function(){
-    LO_cmRenderContribSeriesGrid(container, []);
+    LO_cmRenderContribTabs(container, []);
   });
 }
