@@ -14,9 +14,37 @@ function _cmRgbToHex(r, g, b) {
 function _cmDarken(rgb, amount) {
   return _cmRgbToHex(rgb.r * (1 - amount), rgb.g * (1 - amount), rgb.b * (1 - amount));
 }
+function _cmLighten(rgb, amount) {
+  return _cmRgbToHex(
+    rgb.r + (255 - rgb.r) * amount,
+    rgb.g + (255 - rgb.g) * amount,
+    rgb.b + (255 - rgb.b) * amount
+  );
+}
 function _cmIsDark() {
   return document.documentElement.classList.contains('dark');
 }
+
+// Pastikan warna aksen selalu terbaca jelas baik di Dark Mode maupun Light Mode
+function _cmGetReadableAccent(hex, isDark) {
+  var rgb = _cmHexToRgb(hex);
+  if (!rgb) return '#58a1c8';
+  var lum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+  if (isDark) {
+    if (lum < 0.50) {
+      var lift = Math.min(0.78, Math.max(0.28, (0.58 - lum) * 1.35));
+      return _cmLighten(rgb, lift);
+    }
+    return _cmRgbToHex(rgb.r, rgb.g, rgb.b);
+  } else {
+    if (lum > 0.78) {
+      var drop = Math.min(0.45, (lum - 0.62) * 1.2);
+      return _cmDarken(rgb, drop);
+    }
+    return _cmRgbToHex(rgb.r, rgb.g, rgb.b);
+  }
+}
+window.LO_cmGetReadableAccent = _cmGetReadableAccent;
 
 function openContribModal(encodedName, encodedAvatar) {
   var name = decodeURIComponent(encodedName);
@@ -37,8 +65,10 @@ function openContribModal(encodedName, encodedAvatar) {
   avatarWrap.style.transform = '';
   avatarWrap.style.marginBottom = '0.75rem';
   publicLink.style.display = 'none';
+  box.style.fontFamily = "'Poppins', sans-serif";
   box.style.background = isDark ? '#1f2937' : '#f7f5f2';
   box.style.setProperty('--cm-accent', '#58a1c8');
+  box.style.setProperty('--cm-accent-raw', '#58a1c8');
   box.style.setProperty('--cm-accent-dark', '#2d7aaa');
 
   nameEl.textContent = name;
@@ -50,7 +80,7 @@ function openContribModal(encodedName, encodedAvatar) {
     avatarImg.style.display = 'none';
   }
 
-  seriesEl.innerHTML = '<div style="text-align:center;padding:1.5rem 0;"><div style="width:24px;height:24px;border:2px solid #4b5563;border-top-color:#58a1c8;border-radius:50%;animation:cmspin .6s linear infinite;margin:0 auto;"></div></div>';
+  seriesEl.innerHTML = '<div style="text-align:center;padding:1.5rem 0;"><div style="width:24px;height:24px;border:2px solid #4b5563;border-top-color:var(--cm-accent,#58a1c8);border-radius:50%;animation:cmspin .6s linear infinite;margin:0 auto;"></div></div>';
   overlay.style.display = 'flex';
   document.body.style.overflow = 'hidden';
 
@@ -64,13 +94,17 @@ function openContribModal(encodedName, encodedAvatar) {
         if (res.uid) {
           publicLink.href = '/u?uid=' + encodeURIComponent(res.uid);
           publicLink.style.display = 'inline-block';
+          publicLink.style.color = 'var(--cm-accent)';
+          publicLink.style.borderColor = 'var(--cm-accent)';
         }
         var rgb = res.themeColor ? _cmHexToRgb(res.themeColor) : null;
         if (rgb) {
-          box.style.setProperty('--cm-accent', res.themeColor);
+          var readableAccent = _cmGetReadableAccent(res.themeColor, isDark);
+          box.style.setProperty('--cm-accent-raw', res.themeColor);
+          box.style.setProperty('--cm-accent', readableAccent);
           box.style.setProperty('--cm-accent-dark', _cmDarken(rgb, .3));
           var mix = isDark
-            ? { base: { r: 31, g: 41, b: 55 }, amt: .28 }
+            ? { base: { r: 31, g: 41, b: 55 }, amt: .22 }
             : { base: { r: 255, g: 253, b: 250 }, amt: .14 };
           var blended = _cmRgbToHex(
             rgb.r * mix.amt + mix.base.r * (1 - mix.amt),
@@ -282,7 +316,6 @@ function LO_cmGetSeriesData() {
         items.forEach(function(p){
           var t = p.updated ? Date.parse(p.updated) : 0;
           if (t && t > updatedRef.value) updatedRef.value = t;
-          // Hanya catat pengunggah Chapter/Episode (abaikan post info Series)
           if (LO_cmIsSeriesInfoPost(p.labels || [])) return;
           var n = LO_cmPostUploader(p);
           if (n) authorsSet[n.toLowerCase()] = true;
@@ -340,6 +373,7 @@ function LO_cmGetSeriesData() {
 
   return LO_cmSeriesDataPromise;
 }
+window.LO_cmGetSeriesData = LO_cmGetSeriesData;
 
 function LO_cmRenderContribSeriesGrid(container, foundSeries) {
   if (foundSeries.length === 0) {
@@ -351,13 +385,20 @@ function LO_cmRenderContribSeriesGrid(container, foundSeries) {
       if (map[s.title]) s.link = map[s.title];
     });
   }).catch(function(){}).then(function(){
+    var isDark = _cmIsDark();
+    var cardBg = isDark
+      ? 'background:#374151;background:color-mix(in srgb, var(--cm-accent, #58a1c8) 20%, #1f2937);'
+      : 'background:#ffffff;background:color-mix(in srgb, var(--cm-accent, #58a1c8) 12%, #ffffff);border:1px solid color-mix(in srgb, var(--cm-accent, #58a1c8) 25%, #e5e7eb);';
+    var titleColor = isDark
+      ? 'color:#f3f4f6;color:color-mix(in srgb, var(--cm-accent, #58a1c8) 45%, #f3f4f6);'
+      : 'color:#1f2937;color:color-mix(in srgb, var(--cm-accent, #58a1c8) 65%, #111827);';
     var html = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;">';
     foundSeries.forEach(function(s) {
-      html += '<a href="' + s.link + '" style="display:block;text-decoration:none;border-radius:0.5rem;overflow:hidden;background:#374151;background:color-mix(in srgb, var(--cm-accent, #58a1c8) 22%, #1f2937);">'
+      html += '<a href="' + s.link + '" style="display:block;text-decoration:none;border-radius:0.5rem;overflow:hidden;' + cardBg + '">'
         + '<div style="position:relative;padding-bottom:140%;overflow:hidden;">'
         + '<img src="' + s.image + '" alt="' + s.title.replace(/"/g, '&quot;') + '" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;"/>'
         + '</div>'
-        + '<div style="padding:0.35rem 0.4rem;font-size:0.65rem;color:#d1d5db;color:color-mix(in srgb, var(--cm-accent, #58a1c8) 55%, #e5e7eb);line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">' + s.title + '</div>'
+        + '<div style="padding:0.35rem 0.4rem;font-size:0.65rem;font-weight:600;' + titleColor + 'line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">' + s.title + '</div>'
         + '</a>';
     });
     html += '</div>';
