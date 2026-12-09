@@ -18,16 +18,17 @@ function _cmIsDark() {
   return document.documentElement.classList.contains('dark');
 }
 
-/* Terangkan aksen sampai terbaca di latar gelap #1f2937 */
+/* Sesuaikan aksen supaya terbaca: diterangkan di mode gelap, digelapkan di mode terang */
 function _cmReadable(rgb) {
   function lum(r, g, b) {
     var v = [r, g, b].map(function(x){ x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); });
     return .2126 * v[0] + .7152 * v[1] + .0722 * v[2];
   }
-  var bg = lum(31, 41, 55), r, g, b;
+  var dark = _cmIsDark(), to = dark ? 255 : 0;
+  var bg = dark ? lum(31, 41, 55) : 1, r, g, b;
   for (var t = 0; t <= 1.001; t += .05) {
-    r = rgb.r + (255 - rgb.r) * t; g = rgb.g + (255 - rgb.g) * t; b = rgb.b + (255 - rgb.b) * t;
-    if ((lum(r, g, b) + .05) / (bg + .05) >= 4.5) break;
+    r = rgb.r + (to - rgb.r) * t; g = rgb.g + (to - rgb.g) * t; b = rgb.b + (to - rgb.b) * t;
+    if ((Math.max(lum(r, g, b), bg) + .05) / (Math.min(lum(r, g, b), bg) + .05) >= 4.5) break;
   }
   return _cmRgbToHex(r, g, b);
 }
@@ -50,7 +51,7 @@ function openContribModal(encodedName, encodedAvatar) {
   avatarWrap.style.transform = '';
   avatarWrap.style.marginBottom = '0.75rem';
   publicLink.style.display = 'none';
-  box.style.background = '#1f2937';
+  box.style.background = ''; /* warna latar diatur CSS tema */
   box.style.setProperty('--cm-accent', '#58a1c8');
   box.style.setProperty('--cm-accent-dark', '#2d7aaa');
 
@@ -356,7 +357,7 @@ function LO_cmGetSeriesData() {
 
 function LO_cmRenderContribSeriesGrid(container, foundSeries) {
   if (foundSeries.length === 0) {
-    container.innerHTML = '<div style="text-align:center;padding:1rem 0;color:#9ca3af;font-size:0.8rem;">Belum ada series.</div>';
+    container.innerHTML = '<div style="text-align:center;padding:1rem 0;color:var(--cm-muted);font-size:0.8rem;">Belum ada series.</div>';
     return;
   }
   LO_cmGetPopularCandidatesMap().then(function(map){
@@ -366,11 +367,11 @@ function LO_cmRenderContribSeriesGrid(container, foundSeries) {
   }).catch(function(){}).then(function(){
     var html = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;">';
     foundSeries.forEach(function(s) {
-      html += '<a href="' + s.link + '" style="display:block;text-decoration:none;border-radius:0.5rem;overflow:hidden;background:#374151;">'
+      html += '<a href="' + s.link + '" style="display:block;text-decoration:none;border-radius:0.5rem;overflow:hidden;background:var(--cm-card);">'
         + '<div style="position:relative;padding-bottom:140%;overflow:hidden;">'
         + '<img src="' + s.image + '" alt="' + s.title.replace(/"/g, '&quot;') + '" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;"/>'
         + '</div>'
-        + '<div style="padding:0.35rem 0.4rem;font-size:0.65rem;color:#e5e7eb;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">' + s.title + '</div>'
+        + '<div style="padding:0.35rem 0.4rem;font-size:0.65rem;color:var(--cm-text);line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">' + s.title + '</div>'
         + '</a>';
     });
     html += '</div>';
@@ -381,7 +382,7 @@ function LO_cmRenderContribSeriesGrid(container, foundSeries) {
 function LO_cmRenderContribTabs(container, found) {
   var tabs = document.createElement('div');
   var body = document.createElement('div');
-  tabs.style.cssText = 'display:flex;gap:0.4rem;margin-bottom:0.6rem;';
+  tabs.style.cssText = 'display:flex;gap:0.4rem;padding-bottom:0.6rem;position:sticky;top:0;z-index:1;background:var(--cm-bg);';
   var buttons = [['Komik & Novel', false], ['Anime', true]].map(function(t) {
     var btn = document.createElement('button');
     btn.type = 'button';
@@ -389,16 +390,16 @@ function LO_cmRenderContribTabs(container, found) {
     btn.onclick = function() {
       buttons.forEach(function(x) {
         var on = x === btn;
-        x.style.background = on ? '#374151' : 'transparent';
-        x.style.color = on ? '#ffffff' : '#9ca3af';
-        x.style.borderColor = on ? 'var(--cm-accent)' : '#4b5563';
+        x.style.background = on ? 'var(--cm-card)' : 'transparent';
+        x.style.color = on ? 'var(--cm-text)' : 'var(--cm-muted)';
+        x.style.borderColor = on ? 'var(--cm-accent)' : 'var(--cm-line)';
       });
       var pane = document.createElement('div');
       body.innerHTML = '';
       body.appendChild(pane);
       LO_cmRenderContribSeriesGrid(pane, found.filter(function(s){ return !!s.isAnime === t[1]; }));
     };
-    btn.style.cssText = 'padding:0.3rem 0.8rem;border-radius:99px;border:1px solid #4b5563;font:600 0.72rem Poppins,sans-serif;cursor:pointer;';
+    btn.style.cssText = 'padding:0.3rem 0.8rem;border-radius:99px;border:1px solid var(--cm-line);font:600 0.72rem Poppins,sans-serif;cursor:pointer;';
     tabs.appendChild(btn);
     return btn;
   });
