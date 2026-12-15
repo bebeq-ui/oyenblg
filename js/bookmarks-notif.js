@@ -440,7 +440,7 @@ const BM_DB = (() => {
   // Setiap bookmark di-query ke /feeds/posts/default/-/{title} sehingga
   // matching 100% akurat tanpa bergantung pada format slug URL.
   const NOTIF_CACHE_KEY = 'ignielNotifCache';
-  const NOTIF_CACHE_TTL = 2 * 60 * 1000; // 2 menit
+    const NOTIF_CACHE_TTL = 30 * 60 * 1000; // 30 menit
 
   // ── Resolusi label asli series dari post ID ──────────────────────────────
   // BUG LAMA: kode ini dulu langsung menganggap `bm.title` (judul postingan
