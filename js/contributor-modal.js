@@ -233,7 +233,7 @@ function LO_cmGetSeriesData() {
   }
 
   var API_KEY = 'AIzaSyC7KzzyDxOWAgulH1nSB5jbeukfPsP4Exk';
-  var BLOG_ID = '7136353989302788145';
+  var BLOG_ID = '731080858786699301';
   var seriesMasters = [];
   var seenMasterUrl = {};
 
