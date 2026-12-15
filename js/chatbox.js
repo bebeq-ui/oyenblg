@@ -235,7 +235,7 @@
     // Pasang/lepas listener realtime users/{uid} sesuai pengirim pesan yang
     // sedang tampil, supaya kalau salah satu dari mereka ganti avatar/
     // username/role saat chatbox terbuka, tampilan langsung ikut berubah.
-    syncUserListeners(docs.map(function(m){ return m.uid; }));
+    //syncUserListeners(docs.map(function(m){ return m.uid; }));
 
     Array.prototype.forEach.call(wrap.querySelectorAll('.cbx-reply-btn'), function(btn){
       btn.addEventListener('click', function(){
@@ -285,7 +285,7 @@
 
     state.unsub = fb.db.collection('chatbox_messages')
       .orderBy('timestamp', 'desc')
-      .limit(50)
+      .limit(20)
       .onSnapshot(function(snap){
         var docs = [];
         snap.forEach(function(doc){
@@ -435,8 +435,19 @@
   }
 
   function init(){
-    subscribe();
-    updateAuthUI();
+    var cbxEl = document.getElementById('cbxMessages');
+if (cbxEl && 'IntersectionObserver' in window) {
+  var cbxObs = new IntersectionObserver(function(entries) {
+    if (entries[0].isIntersecting) {
+      cbxObs.disconnect();
+      subscribe();
+    }
+  }, { rootMargin: '150px' });
+  cbxObs.observe(cbxEl);
+} else {
+  subscribe();
+}
+updateAuthUI();
 
     document.getElementById('cbxRefreshBtn').addEventListener('click', function(){
       subscribe();
