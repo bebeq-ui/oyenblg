@@ -498,6 +498,44 @@
               });
             }
 
+            // ── Cari uid penerima notif "Komentar Post" ───────────────
+            // Urutan: label ~up:username → post_meta → akun Blogger
+            function uidFromName(name) {
+              name = String(name || '').replace(/^~up:/, '').trim();
+              if (!name) return Promise.resolve(null);
+              var byUsername = function() {
+                return db.collection('users').where('username', '==', name).limit(1).get()
+                  .then(function(s) { return s.empty ? null : s.docs[0].id; });
+              };
+              return db.collection('uploader_map').doc(name.toLowerCase()).get()
+                .then(function(d) { return (d.exists && d.data().uid) ? d.data().uid : byUsername(); })
+                .catch(byUsername)
+                .catch(function() { return null; });
+            }
+
+            function uploaderLabelName() {
+              if (!/^\d+$/.test(POST_ID)) return Promise.resolve('');
+              return fetch('/feeds/posts/default/' + POST_ID + '?alt=json')
+                .then(function(r) { return r.json(); })
+                .then(function(j) {
+                  var tag = (j.entry.category || []).filter(function(c) { return c.term.indexOf('~up:') === 0; })[0];
+                  return tag ? tag.term.slice(4) : '';
+                })
+                .catch(function() { return ''; });
+            }
+
+            function resolveOwnerUid() {
+              var meta = db.collection('post_meta').doc(POST_ID).get()
+                .then(function(d) { return d.exists ? d.data() : {}; })
+                .catch(function() { return {}; });
+              return Promise.all([uploaderLabelName(), meta]).then(function(res) {
+                var m = res[1];
+                return uidFromName(res[0] || m.uploaderName).then(function(uid) {
+                  return uid || m.uploaderUid || uidFromName(panel.dataset.postAuthor);
+                });
+              });
+            }
+
             window.fbSubmitComment = function() {
               if (!currentUser) { openLoginModal(); return; }
               var ta  = document.getElementById('fb-comment-input');
@@ -563,35 +601,24 @@
                         }
                       }).catch(function(){});
                   } else {
-                    // ── Komentar baru di postingan: notif ke pemilik/uploader postingan ──
-                    // Nama akun Blogger yang mem-post disimpan di data-post-author, lalu
-                    // dipetakan ke uid Firebase lewat koleksi 'uploader_map' (sama seperti
-                    // resolver nama uploader di tempat lain pada tema ini).
-                    var bloggerAuthorName = (panel.dataset.postAuthor || '').trim();
-                    var mapKey = bloggerAuthorName.toLowerCase();
-                    if (mapKey) {
-                      db.collection('uploader_map').doc(mapKey).get()
-                        .then(function(mapDoc) {
-                          if (mapDoc.exists && mapDoc.data().uid) {
-                            var ownerUid = mapDoc.data().uid;
-                            if (ownerUid !== currentUser.uid) {
-                              db.collection('comment_notifs').doc(ownerUid).collection('notifs').add({
-                                type:      'post_comment',
-                                fromUid:   currentUser.uid,
-                                fromName:  _uname,
-                                fromAvatar:_uavatar,
-                                postId:    POST_ID,
-                                postTitle: postTitle,
-                                postUrl:   postUrl,
-                                commentId: newDocRef.id,
-                                text:      finalText.substring(0, 200),
-                                timestamp: FV.serverTimestamp(),
-                                read:      false
-                              });
-                            }
-                          }
-                        }).catch(function(){});
-                    }
+                    // ── Komentar baru di postingan: notif ke uploader postingan ──
+                    resolveOwnerUid().then(function(ownerUid) {
+                      // secret_admin bukan uid Firebase asli
+                      if (!ownerUid || ownerUid === 'secret_admin' || ownerUid === currentUser.uid) return;
+                      return db.collection('comment_notifs').doc(ownerUid).collection('notifs').add({
+                        type:      'post_comment',
+                        fromUid:   currentUser.uid,
+                        fromName:  _uname,
+                        fromAvatar:_uavatar,
+                        postId:    POST_ID,
+                        postTitle: postTitle,
+                        postUrl:   postUrl,
+                        commentId: newDocRef.id,
+                        text:      finalText.substring(0, 200),
+                        timestamp: FV.serverTimestamp(),
+                        read:      false
+                      });
+                    }).catch(function(e){ console.warn('Notif uploader gagal:', e); });
                   }
                 });
               }).then(function() {
