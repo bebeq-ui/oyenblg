@@ -93,21 +93,10 @@
             // ── Avatar cache: uid → photoURL terbaru ─────────────────
             var _avatarCache = {};
 
-            function getAvatarUrl(uid, fallbackPhotoURL) {
+                        function getAvatarUrl(uid, fallbackPhotoURL) {
               if (_avatarCache[uid] !== undefined) return _avatarCache[uid];
-              // Sementara pakai fallback, lalu fetch async & update DOM
               _avatarCache[uid] = fallbackPhotoURL || '';
-              db.collection('users').doc(uid).get().then(function(doc) {
-                var freshUrl = (doc.exists && doc.data().avatar) ? doc.data().avatar : (fallbackPhotoURL || '');
-                _avatarCache[uid] = freshUrl;
-                // Update semua avatar di DOM untuk uid ini
-                document.querySelectorAll('[data-uid-avatar="' + uid + '"]').forEach(function(el) {
-                  if (freshUrl) {
-                    el.outerHTML = '<img src="' + esc(freshUrl) + '" data-uid-avatar="' + uid + '" class="' + (el.getAttribute('data-av-size') || 'w-9 h-9') + ' rounded-full object-cover shrink-0" alt="" referrerpolicy="no-referrer">';
-                  }
-                });
-              }).catch(function() { /* gagal fetch, tetap pakai fallback */ });
-              return fallbackPhotoURL || '';
+              return _avatarCache[uid];
             }
 
             // ── Status Gembokers real-time per uid ────────────────────
@@ -159,17 +148,49 @@
               });
             }
 
-            function watchSubscriber(uid) {
+                        function watchSubscriber(uid) {
               if (!uid || _subListeners[uid]) return;
-              _subListeners[uid] = db.collection('users').doc(uid).onSnapshot(function(doc) {
-                var udata = doc.exists ? doc.data() : null;
+              _subListeners[uid] = true; // tandai sudah diproses
+
+              function applyUserInfo(udata) {
+                if (!udata) return;
                 var isSub = isUidSubscribed(udata);
                 _subStatus[uid] = isSub;
                 applySubBadgeForUid(uid, isSub);
-                var roles = (udata && Array.isArray(udata.roles)) ? udata.roles : (udata && udata.role ? [udata.role] : []);
+                var roles = Array.isArray(udata.roles) ? udata.roles : (udata.role ? [udata.role] : []);
                 _roleStatus[uid] = roles;
                 applyRoleBadgeForUid(uid, roles);
-              }, function() { /* abaikan error listener individual */ });
+                if (udata.avatar) {
+                  _avatarCache[uid] = udata.avatar;
+                  document.querySelectorAll('[data-uid-avatar="' + uid + '"]').forEach(function(el) {
+                    el.outerHTML = '<img src="' + esc(udata.avatar) + '" data-uid-avatar="' + uid + '" class="' + (el.getAttribute('data-av-size') || 'w-9 h-9') + ' rounded-full object-cover shrink-0" alt="" referrerpolicy="no-referrer">';
+                  });
+                }
+              }
+
+              // 1. Cek cache localStorage (30 menit)
+              try {
+                var cRaw = localStorage.getItem('lo_uinfo_' + uid);
+                if (cRaw) {
+                  var cObj = JSON.parse(cRaw);
+                  if (cObj && (Date.now() - cObj.t) < 30 * 60 * 1000) {
+                    applyUserInfo(cObj.d);
+                    return;
+                  }
+                }
+              } catch (e) {}
+
+              // 2. Kalau belum ada cache, baru 1x .get() ke Firestore
+              db.collection('users').doc(uid).get().then(function(doc) {
+                var udata = doc.exists ? doc.data() : null;
+                var slim = udata ? {
+                  avatar: udata.avatar || '',
+                  roles: Array.isArray(udata.roles) ? udata.roles : (udata.role ? [udata.role] : []),
+                  subscription: udata.subscription || null
+                } : null;
+                try { localStorage.setItem('lo_uinfo_' + uid, JSON.stringify({ t: Date.now(), d: slim })); } catch (e) {}
+                applyUserInfo(slim);
+              }).catch(function() {});
             }
 
             // Pasang listener untuk setiap uid unik yang badge-nya muncul di DOM saat ini,
@@ -465,8 +486,18 @@
                             function(){ listEl.innerHTML = '<p class="text-center text-sm text-red-400 py-4">Gagal memuat komentar.</p>'; });
             }
 
-            // Mulai langsung tanpa tunggu auth
-            startListening();
+            // Lazy load: baru tarik komentar jika pembaca scroll mendekati area komentar
+            if ('IntersectionObserver' in window) {
+              var cmtObs = new IntersectionObserver(function(entries) {
+                if (entries[0].isIntersecting) {
+                  cmtObs.disconnect();
+                  startListening();
+                }
+              }, { rootMargin: '200px' });
+              cmtObs.observe(panel);
+            } else {
+              startListening();
+            }
 
             // Update form saat status login berubah
             auth.onAuthStateChanged(function(user) {
