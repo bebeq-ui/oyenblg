@@ -1,7 +1,7 @@
 /* langitoren: contributor-list.js */
 (function(){
   var API_KEY_CONTRIB = 'AIzaSyC7KzzyDxOWAgulH1nSB5jbeukfPsP4Exk';
-  var BLOG_ID_CONTRIB = '7136353989302788145';
+  var BLOG_ID_CONTRIB = '731080858786699301';
   var SERIES_TYPES = ['Manga','Manhwa','Manhua','Novel','LN','WN','Doujin','Anime','Web Novel','Light Novel'];
 
   function isSeriesInfoPost(labels) {
