@@ -106,10 +106,17 @@
             // komentar yang sedang tampil, lalu cek subscription.endDate > sekarang.
             // Begitu masa premium seorang user habis (atau Gembokers diperpanjang),
             // semua badge miliknya di halaman ini ikut update tanpa reload.
-            var _subListeners = {}; // uid -> unsubscribe fn
+                        var _subListeners = {}; // uid -> unsubscribe fn
             var _subStatus    = {}; // uid -> boolean
             var _roleStatus   = {}; // uid -> 'translator'|'mod'|'dev'|undefined
+            var _nameCache    = {}; // uid -> username terbaru
 
+            function applyNameForUid(uid, username) {
+              if (!username) return;
+              document.querySelectorAll('[data-uid-name="' + uid + '"]').forEach(function(el) {
+                el.textContent = username;
+              });
+            }
             function isUidSubscribed(userData) {
               if (!userData || !userData.subscription) return false;
               var endDate = userData.subscription.endDate;
@@ -148,7 +155,7 @@
               });
             }
 
-                        function watchSubscriber(uid) {
+                                    function watchSubscriber(uid) {
               if (!uid || _subListeners[uid]) return;
               _subListeners[uid] = true; // tandai sudah diproses
 
@@ -160,17 +167,22 @@
                 var roles = Array.isArray(udata.roles) ? udata.roles : (udata.role ? [udata.role] : []);
                 _roleStatus[uid] = roles;
                 applyRoleBadgeForUid(uid, roles);
+                if (udata.username) {
+                  _nameCache[uid] = udata.username;
+                  applyNameForUid(uid, udata.username);
+                }
                 if (udata.avatar) {
                   _avatarCache[uid] = udata.avatar;
                   document.querySelectorAll('[data-uid-avatar="' + uid + '"]').forEach(function(el) {
-                    el.outerHTML = '<img src="' + esc(udata.avatar) + '" data-uid-avatar="' + uid + '" class="' + (el.getAttribute('data-av-size') || 'w-9 h-9') + ' rounded-full object-cover shrink-0" alt="" referrerpolicy="no-referrer">';
+                    var sz = el.getAttribute('data-av-size') || 'w-9 h-9';
+                    el.outerHTML = '<img src="' + esc(udata.avatar) + '" data-uid-avatar="' + uid + '" data-av-size="' + sz + '" class="' + sz + ' rounded-full object-cover shrink-0" alt="" referrerpolicy="no-referrer">';
                   });
                 }
               }
 
               // 1. Cek cache localStorage (30 menit)
               try {
-                var cRaw = localStorage.getItem('lo_uinfo_' + uid);
+                var cRaw = localStorage.getItem('lo_uinfo_v2_' + uid);
                 if (cRaw) {
                   var cObj = JSON.parse(cRaw);
                   if (cObj && (Date.now() - cObj.t) < 30 * 60 * 1000) {
@@ -184,13 +196,30 @@
               db.collection('users').doc(uid).get().then(function(doc) {
                 var udata = doc.exists ? doc.data() : null;
                 var slim = udata ? {
+                  username: udata.username || '',
                   avatar: udata.avatar || '',
                   roles: Array.isArray(udata.roles) ? udata.roles : (udata.role ? [udata.role] : []),
                   subscription: udata.subscription || null
                 } : null;
-                try { localStorage.setItem('lo_uinfo_' + uid, JSON.stringify({ t: Date.now(), d: slim })); } catch (e) {}
+                try { localStorage.setItem('lo_uinfo_v2_' + uid, JSON.stringify({ t: Date.now(), d: slim })); } catch (e) {}
                 applyUserInfo(slim);
               }).catch(function() {});
+            }
+
+            // Pasang listener untuk setiap uid unik yang badge-nya muncul di DOM saat ini,
+            // dan langsung apply status yang sudah diketahui (kalau ada).
+            function refreshAllSubBadges() {
+              var nodes = document.querySelectorAll('[data-sub-badge],[data-role-badge]');
+              var seen = {};
+              nodes.forEach(function(el) {
+                var uid = el.getAttribute('data-uid');
+                if (!uid || seen[uid]) return;
+                seen[uid] = true;
+                if (_subStatus[uid] !== undefined) applySubBadgeForUid(uid, _subStatus[uid]);
+                if (_roleStatus[uid] !== undefined) applyRoleBadgeForUid(uid, _roleStatus[uid]);
+                if (_nameCache[uid]) applyNameForUid(uid, _nameCache[uid]);
+                watchSubscriber(uid);
+              });
             }
 
             // Pasang listener untuk setiap uid unik yang badge-nya muncul di DOM saat ini,
@@ -214,7 +243,7 @@
               var isMine    = currentUser && currentUser.uid === data.uid;
               var likeCount = data.likes || 0;
               var likedByMe = currentUser && (data.likedBy||[]).indexOf(currentUser.uid) !== -1;
-              var name      = data.displayName || 'Anonim';
+              var name      = (data.uid && _nameCache[data.uid]) ? _nameCache[data.uid] : (data.displayName || 'Anonim');
               // Indentasi bertingkat: max 4 level indent agar tidak terlalu sempit di mobile
               var indentPx  = Math.min(depth, 4) * 20;
               var indent    = depth > 0 ? 'style="margin-left:' + indentPx + 'px" ' : '';
@@ -241,7 +270,7 @@
                   '<div class="shrink-0 mt-0.5"><a href="' + profileUrl + '" title="Lihat profil ' + esc(name) + '">' + avatarHtml(data.uid ? getAvatarUrl(data.uid, data.photoURL) : data.photoURL, name, depth > 0 ? 'w-7 h-7' : 'w-9 h-9', data.uid) + '</a></div>',
                   '<div class="flex-1 min-w-0">',
                     '<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mb-0.5">',
-                      '<a href="' + profileUrl + '" class="font-semibold text-sm text-gray-900 dark:text-white hover:underline">' + esc(name) + '</a>',
+                      '<a href="' + profileUrl + '" data-uid-name="' + esc(data.uid || '') + '" class="font-semibold text-sm text-gray-900 dark:text-white hover:underline">' + esc(name) + '</a>',
                       roleBadgeSpan,
                       badge,
                       '<span class="text-[0.65rem] text-gray-400">' + timeAgo(data.timestamp) + '</span>',
