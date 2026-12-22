@@ -45,7 +45,6 @@
   // (LO_UPLOADER_ROLE_MAP & roleBadgeHtml di widget lain): outline tipis,
   // bukan chip solid, supaya konsisten di seluruh situs & mengikuti tema.
   function roleBadge(role){
-  function roleBadge(role){
     var map = {
       translator: ['Translator', 'text-green-600 dark:text-green-400 border border-green-500/60 dark:border-green-400/50'],
       mod:        ['Mod',        'text-blue-600 dark:text-blue-400 border border-blue-500/60 dark:border-blue-400/50'],
