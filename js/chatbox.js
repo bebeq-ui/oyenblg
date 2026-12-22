@@ -45,14 +45,17 @@
   // (LO_UPLOADER_ROLE_MAP & roleBadgeHtml di widget lain): outline tipis,
   // bukan chip solid, supaya konsisten di seluruh situs & mengikuti tema.
   function roleBadge(role){
+  function roleBadge(role){
     var map = {
       translator: ['Translator', 'text-green-600 dark:text-green-400 border border-green-500/60 dark:border-green-400/50'],
       mod:        ['Mod',        'text-blue-600 dark:text-blue-400 border border-blue-500/60 dark:border-blue-400/50'],
       dev:        ['Dev',        'text-red-600 dark:text-red-400 border border-red-500/60 dark:border-red-400/50']
     };
-    var m = map[role];
-    if(m) return '<span class="text-[10px] px-1.5 py-0.5 rounded-full '+m[1]+'">'+m[0]+'</span>';
-    return '';
+    var list = Array.isArray(role) ? role : (role ? [role] : []);
+    return list.map(function(r){
+      var m = map[r];
+      return m ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full '+m[1]+'">'+m[0]+'</span>' : '';
+    }).join(' ');
   }
 
   // Ikon badge premium (Gembokers): centang putih di atas lingkaran kuning,
@@ -74,21 +77,20 @@
   // ── Timpa displayName/photoURL/role pesan dgn data terbaru dari cache
   //    realtime (users/{uid}), fallback ke snapshot yang tersimpan di
   //    pesan itu sendiri kalau profil user belum pernah/tidak ke-load ──
-  function applyUserOverride(m){
+    function applyUserOverride(m){
     var u = m.uid && state.userCache[m.uid];
     if(!u) return m;
     var out = {};
     for(var k in m){ out[k] = m[k]; }
     if(u.displayName) out.displayName = u.displayName;
     if(u.avatar) out.photoURL = u.avatar;
-    out.role = (u.roles && u.roles.length) ? u.roles[0] : undefined;
+    out.role = (u.roles && u.roles.length) ? u.roles : undefined;
     out.isSub = !!u.isSub;
     return out;
   }
 
-  // ── Pasang listener onSnapshot ke users/{uid} utk tiap pengirim pesan
-  //    yang lagi tampil di layar, lepas listener utk uid yang sudah tidak
-  //    tampil (mis. setelah refresh/pesan lama ke-scroll keluar limit 50) ──
+  // ── Ambil profil terbaru users/{uid} 1x pakai .get() + cache localStorage
+  //    30 menit (kunci 'lo_uinfo_v2_' dipakai bareng comments.js biar hemat kuota) ──
   function syncUserListeners(uids){
     var fb = window.siteGetFirebase && window.siteGetFirebase();
     if(!fb || !fb.db) return;
@@ -96,36 +98,52 @@
     var uidSet = {};
     uids.forEach(function(uid){ if(uid) uidSet[uid] = true; });
 
-    Object.keys(state.userUnsubs).forEach(function(uid){
-      if(!uidSet[uid]){
-        state.userUnsubs[uid]();
-        delete state.userUnsubs[uid];
+    function applyProfile(uid, slim){
+      if(!slim) return;
+      var isSub = false;
+      if(slim.subscription && slim.subscription.endDate){
+        isSub = new Date(slim.subscription.endDate).getTime() > Date.now();
       }
-    });
+      state.userCache[uid] = {
+        displayName: slim.username || slim.displayName || null,
+        avatar: slim.avatar || null,
+        roles: Array.isArray(slim.roles) ? slim.roles : (slim.role ? [slim.role] : []),
+        isSub: isSub
+      };
+      patchUserInDom(uid);
+    }
 
     Object.keys(uidSet).forEach(function(uid){
-      if(state.userUnsubs[uid]) return; // sudah ada listener utk uid ini
-      state.userUnsubs[uid] = fb.db.collection('users').doc(uid).onSnapshot(function(snap){
-        if(!snap.exists) return;
-        var d = snap.data();
-        var isSub = false;
-        if(d.subscription && d.subscription.endDate){
-          isSub = new Date(d.subscription.endDate).getTime() > Date.now();
+      if(state.userUnsubs[uid]) return;
+      state.userUnsubs[uid] = true;
+
+      // 1. Cek cache localStorage (30 menit)
+      try {
+        var cRaw = localStorage.getItem('lo_uinfo_v2_' + uid);
+        if(cRaw){
+          var cObj = JSON.parse(cRaw);
+          if(cObj && (Date.now() - cObj.t) < 30 * 60 * 1000){
+            applyProfile(uid, cObj.d);
+            return;
+          }
         }
-        state.userCache[uid] = {
-          displayName: d.displayName || d.username || null,
-          avatar: d.avatar || null,
-          roles: d.roles || [],
-          isSub: isSub
-        };
-        patchUserInDom(uid);
-      }, function(err){ console.error('cbx user listener error:', err); });
+      } catch(e){}
+
+      // 2. Kalau belum ada cache / lewat 30 menit, baru 1x .get() ke Firestore
+      fb.db.collection('users').doc(uid).get().then(function(snap){
+        var d = snap.exists ? snap.data() : null;
+        var slim = d ? {
+          username: d.username || d.displayName || '',
+          avatar: d.avatar || '',
+          roles: Array.isArray(d.roles) ? d.roles : (d.role ? [d.role] : []),
+          subscription: d.subscription || null
+        } : null;
+        try { localStorage.setItem('lo_uinfo_v2_' + uid, JSON.stringify({ t: Date.now(), d: slim })); } catch(e){}
+        applyProfile(uid, slim);
+      }).catch(function(err){ console.error('cbx user fetch error:', err); });
     });
   }
 
-  // ── Update avatar/nama/badge role/badge premium langsung di DOM tanpa
-  //    render ulang seluruh daftar pesan (jadi scroll posisi pembaca
-  //    tidak ke-reset) ──
   function patchUserInDom(uid){
     var u = state.userCache[uid];
     if(!u) return;
@@ -150,9 +168,11 @@
       if(u.displayName){
         var nameEl = el.querySelector('.cbx-name');
         if(nameEl) nameEl.textContent = u.displayName;
+        var replyBtn = el.querySelector('.cbx-reply-btn');
+        if(replyBtn) replyBtn.setAttribute('data-author', u.displayName);
       }
       var badgeEl = el.querySelector('.cbx-role-badge');
-      if(badgeEl) badgeEl.innerHTML = roleBadge(u.roles && u.roles.length ? u.roles[0] : undefined);
+      if(badgeEl) badgeEl.innerHTML = roleBadge(u.roles);
       var subEl = el.querySelector('.cbx-badge-sub');
       if(subEl) subEl.style.display = u.isSub ? '' : 'none';
     });
@@ -235,7 +255,7 @@
     // Pasang/lepas listener realtime users/{uid} sesuai pengirim pesan yang
     // sedang tampil, supaya kalau salah satu dari mereka ganti avatar/
     // username/role saat chatbox terbuka, tampilan langsung ikut berubah.
-    //syncUserListeners(docs.map(function(m){ return m.uid; }));
+    syncUserListeners(docs.map(function(m){ return m.uid; }));
 
     Array.prototype.forEach.call(wrap.querySelectorAll('.cbx-reply-btn'), function(btn){
       btn.addEventListener('click', function(){
