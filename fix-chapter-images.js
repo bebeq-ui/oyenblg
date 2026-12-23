@@ -11,8 +11,8 @@
     if (src.indexOf('blogger.googleusercontent.com') === -1 &&
         src.indexOf('bp.blogspot.com') === -1) return src;
 
-    src = src.replace(/\/s\d+(-c)?(-rw)?\//g, '/s0-rw/');   // /s1600/ → /s0-rw/
-    src = src.replace(/=s\d+(-c)?(-rw)?$/, '=s0-rw');        // =s1600  → =s0-rw
+    src = src.replace(/\/s\d+(-c)?(-rw)?\//g, '/s0/');   // /s1600/ → /s0-rw/
+    src = src.replace(/=s\d+(-c)?(-rw)?$/, '=s0');        // =s1600  → =s0-rw
     src = src.replace(/\/w\d+-h\d+(-[^/]*)?\//g, '/s0-rw/'); // /w800-h600/ → /s0-rw/
     return src;
   }
