@@ -406,10 +406,15 @@
             isNovel ? fetchNovel(el, r2keys, idToken) : fetchManga(el, r2keys, idToken);
             return;
           }
-          var tryFetch = isNovel ? fetchNovel : fetchManga;
+                    var tryFetch = isNovel ? fetchNovel : fetchManga;
           tryFetch(el, r2keys.full, idToken, function onNotFound() {
-            tryFetch(el, r2keys.short, idToken, function onNotFound2() { proceedPwFlow(); });
-          });
+            tryFetch(el, r2keys.short, idToken, function onNotFound2() {
+              showError(el,
+                'Konten tidak ditemukan.<br>' +
+                '<small style="color:#6b7280">Coba: ' + r2keys.full + '<br>atau: ' + r2keys.short + '</small>'
+              );
+            });
+          });;
         }).catch(function () { proceedPwFlow(); });
       };
 
