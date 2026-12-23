@@ -13,7 +13,7 @@
 
     src = src.replace(/\/s\d+(-c)?(-rw)?\//g, '/s0/');   // /s1600/ → /s0-rw/
     src = src.replace(/=s\d+(-c)?(-rw)?$/, '=s0');        // =s1600  → =s0-rw
-    src = src.replace(/\/w\d+-h\d+(-[^/]*)?\//g, '/s0-rw/'); // /w800-h600/ → /s0-rw/
+    src = src.replace(/\/w\d+-h\d+(-[^/]*)?\//g, '/s0/'); // /w800-h600/ → /s0-rw/
     return src;
   }
 
